@@ -111,8 +111,8 @@ namespace JBFramework
         }
 
         /// <summary>
-        /// Takes the matching defs out of every thing filter a save keeps: apparel policies, storage zones, storage groups, storage
-        /// buildings and comps, and bill ingredient filters (on buildings and pawns). A filter saves its allowed defs by name, so a
+        /// Takes the matching defs out of every thing filter a save keeps: apparel, food and reading policies, storage zones, storage
+        /// groups, storage buildings and comps, and bill ingredient filters (on buildings and pawns). A filter saves its allowed defs by name, so a
         /// stockpile that allows "all buildings" names every minifiable building of the mod and loading the save without the mod logs
         /// "Could not load reference" errors. <see cref="RemoveThings(Func{ThingDef, bool}, List{string})"/> calls it (API level 3).
         /// </summary>
@@ -124,6 +124,8 @@ namespace JBFramework
                 var filters = new HashSet<ThingFilter>();
                 void Add(ThingFilter f) { if (f != null) filters.Add(f); }
                 foreach (var p in Current.Game.outfitDatabase?.AllOutfits ?? new List<ApparelPolicy>()) Add(p?.filter);
+                foreach (var fp in Current.Game.foodRestrictionDatabase?.AllFoodRestrictions ?? new List<FoodPolicy>()) Add(fp?.filter);
+                foreach (var rp in Current.Game.readingPolicyDatabase?.AllReadingPolicies ?? new List<ReadingPolicy>()) { Add(rp?.defFilter); Add(rp?.effectFilter); }
                 foreach (var map in Find.Maps)
                 {
                     foreach (var z in map.zoneManager.AllZones) if (z is IStoreSettingsParent sp) Add(sp.GetStoreSettings()?.filter);

@@ -223,11 +223,30 @@ namespace JBFramework.Testing
                 var spawned = GenSpawn.Spawn(ThingMaker.MakeThing(lance, GenStuff.DefaultStuffFor(lance)), t.FreeCellNearCenter(), t.Map);
                 var report = new List<string>();
                 KitRemoval.RemoveThings(d => d == lance, report, refund: false);
-                t.Check(spawned.Destroyed && report.Count == 1, "RemoveThings removed the spawned weapon: " + report.FirstOrDefault());
+                t.Check(spawned.Destroyed && report.Count == 2, "RemoveThings removed the spawned weapon, then cleared the filters: " + string.Join(" | ", report));
                 var none = new List<string>();
                 KitRemoval.RemoveHediffs(h => false, none);
                 t.Check(none.Count == 1, "a step that matches nothing still reports: " + none.FirstOrDefault());
             }
+
+            // ---- removal also clears food and reading policies (a policy that allows everything names every food / book def by name)
+            var foodDb = Current.Game.foodRestrictionDatabase; var readDb = Current.Game.readingPolicyDatabase;
+            FoodPolicy fp = foodDb?.MakeNewFoodRestriction();
+            ReadingPolicy rp = readDb?.MakeNewReadingPolicy();
+            try
+            {
+                var meal = ThingDefOf.MealSimple;
+                if (fp != null) { fp.filter.SetAllow(meal, true); t.Check(fp.filter.Allows(meal), "test food policy allows simple meals"); }
+                ThingDef book = rp?.defFilter?.AllowedThingDefs?.FirstOrDefault();
+                if (rp != null && book != null) t.Check(rp.defFilter.Allows(book), "test reading policy allows " + book.defName);
+                else t.Note("no book def allowed by a new reading policy: reading half skipped");
+                var rep = new List<string>();
+                KitRemoval.RemoveFromFilters(d => d == meal || d == book, rep);
+                t.Check(rep.Count == 1 && !rep[0].StartsWith("Error"), "RemoveFromFilters reports: " + rep.FirstOrDefault());
+                if (fp != null) t.Check(!fp.filter.Allows(meal), "food policy no longer allows the removed def");
+                if (rp != null && book != null) t.Check(!rp.defFilter.Allows(book), "reading policy no longer allows the removed def");
+            }
+            finally { if (fp != null) foodDb.TryDelete(fp); if (rp != null) readDb.TryDelete(rp); }
             yield break;
         }
     }
