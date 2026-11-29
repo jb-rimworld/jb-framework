@@ -38,8 +38,8 @@
 #   jbmod <Mod> migrate-test [--from FILE] [--class ModClass] [label]
 #                                               start with an OLD settings file (default: a copy of the player's Config/Mod_<folder>_<Class>.xml,
 #                                               read only) and run kit.migration
-#   jbmod <any> fw <tenants|removal|apilevel|alone|cards|all>
-#                                               framework scenarios with sample/KitSampleA and sample/KitSampleB (suites fw.*); cards: the
+#   jbmod <any> fw <tenants|removal|apilevel|alone|heal|cards|all>
+#                                               framework scenarios with sample/KitSampleA and sample/KitSampleB (suites fw.*); heal: KitHealth on a real colonist (fw.heal); cards: the
 #                                               welcome cards of RimWard, Luciferium Overhaul and Set my Defaults (+ Hospital Beds Gen 2)
 #                                               in one colony, answered with injected clicks and keys (fw.cards; JB_UI_SHOTS for pictures)
 #   jbmod <Mod> freeze16 [args] | lang [--write|--refresh] [args] | release [args] | desc-lint [args]
@@ -647,16 +647,17 @@ PY2
     defaults; LABEL=$L; SUITES=kit.migration,kit.smoke; MIGRATION_FROM=$from; MIGRATION_CLASS=$cls
     run_slot; exit $RUN_RC ;;
   fw)
-    A="$KIT/sample/KitSampleA"; B="$KIT/sample/KitSampleB"; sc=${1:?scenario: tenants|removal|apilevel|alone|all}
+    A="$KIT/sample/KitSampleA"; B="$KIT/sample/KitSampleB"; sc=${1:?scenario: tenants|removal|apilevel|alone|heal|cards|all}
     case "$sc" in
       tenants)  exec "$0" "$A" _two fw_tenants fw.tenants "$B" -- "$B" ;;
       removal)  "$0" "$A" _two fw_removal fw.removal "$B" -- ; rc=$?; [ $rc = 0 ] || exit $rc
                 echo "== phase 3: load the save made WITHOUT sample B with sample B again"; exec "$0" "$A" _back fw_removal jb_fw_removal_again "$B" ;;
       apilevel) JB_MSBUILD_ARGS="-p:JBMinApiLevel=99" exec "$0" "$A" test fw.apilevel fw_apilevel "$B" ;;
       alone)    exec "$0" "$KIT" test fw.alone fw_alone ;;
+      heal)     exec "$0" "$KIT" test fw.heal fw_heal ;;
       cards)    exec "$0" "$RW/RimWard" test fw.cards fw_cards "$RW/LuciferiumOverhaul" "$RW/BetterWorkbenchDefaults" "$RW/HospitalBedsGen2" ;;
       all)
-        res=""; for x in alone tenants removal apilevel cards; do "$0" "$MODARG" fw "$x" > "$S/jb_fw_$x.out" 2>&1; rc=$?; res="$res $x=$rc"; echo "fw $x: exit $rc ($S/jb_fw_$x.out)"; done
+        res=""; for x in alone heal tenants removal apilevel cards; do "$0" "$MODARG" fw "$x" > "$S/jb_fw_$x.out" 2>&1; rc=$?; res="$res $x=$rc"; echo "fw $x: exit $rc ($S/jb_fw_$x.out)"; done
         echo "fw all:$res"; echo "$res" | grep -q '=[1-9]' && exit 1; exit 0 ;;
       *) echo "unknown scenario $sc"; exit 2 ;;
     esac ;;

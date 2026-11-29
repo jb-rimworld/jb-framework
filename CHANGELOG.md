@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.2.0 (2026-11-29)
+- New for mods that heal (Luciferium, medical beds, healing stations): one shared rule book for what passive healing may cure. Gut worms, muscle parasites, the flu and its relatives, mechanites, heart attacks, lung rot, chronic conditions, scars and modded conditions are recognised the same way everywhere, and cured like vanilla's healer serum does (a cataract goes from both eyes at once).
+- Never cured, whatever a mod's settings say: anesthesia, addictions and tolerances, implants and bionics, psylinks and neural heat, pregnancy and the states around it, sterilisation, gene and ritual states, Anomaly's story states, hidden or undiagnosed conditions, and the life support of More Injuries: Organ Failure (ventilator, dialysis, ECMO).
+- For modders: `KitHealth` (`Kind`, `IsCurable`, `Cure`, `CureAll`, `Priority`, `Chance`, `AddSkip`, `DefsOfKind`, `IsModded`, `IsSubstance`), the enums `KitHealKind` and `KitHealMask`, and the def marker `KitHealInfo` (API level 3).
+- Nothing changes for mods that do not use it: no rebuild or update of them needed.
+
 ## 1.1.0 (2026-11-29)
 - Settings windows can now sort their areas under headings (for example "Buildings" and "Rules"), in the sidebar and on the Overview page. Mods that do not use headings look exactly as before.
 - For modders: `KitSection.InGroup(groupId, label, order)` and `KitSection.GroupLabel` (API level 2). Translated through `<Prefix>.SectionGroup.<groupId>`.

@@ -2186,6 +2186,190 @@
         <member name="M:JBFramework.KitDefEdits.CopyIfList(System.Object)">
             <summary>Lists are copied (shallow) so in-place changes of the live list cannot change the recorded original.</summary>
         </member>
+        <member name="T:JBFramework.KitHealKind">
+            <summary>
+            What a hediff is for healing purposes (<see cref="M:JBFramework.KitHealth.Kind(Verse.HediffDef)"/>). Exclusive: one kind per def, refined per hediff by
+            <see cref="M:JBFramework.KitHealth.Kind(Verse.Hediff)"/> (a permanent injury is a <see cref="F:JBFramework.KitHealKind.Scar"/>, a hidden or protected one <see cref="F:JBFramework.KitHealKind.Excluded"/>).
+            </summary>
+        </member>
+        <member name="F:JBFramework.KitHealKind.None">
+            <summary>Not a condition: not bad (anesthesia, highs, buffs, implants, pregnancy, psylink, ...) or a vanilla hediff of no known
+            shape. Never cured.</summary>
+        </member>
+        <member name="F:JBFramework.KitHealKind.Excluded">
+            <summary>A bad hediff that passive healing must never cure: addictions, tolerances, added parts, sterilisation, natural and story
+            states, psycasting states, life support, hidden or undiagnosed hediffs, hediffs a mod protected (<see cref="T:JBFramework.KitHealInfo"/>,
+            <see cref="M:JBFramework.KitHealth.AddSkip(System.Func{Verse.Hediff,System.Boolean})"/>).</summary>
+        </member>
+        <member name="F:JBFramework.KitHealKind.Injury">
+            <summary>A wound (<c>Hediff_Injury</c>) that is not permanent.</summary>
+        </member>
+        <member name="F:JBFramework.KitHealKind.Scar">
+            <summary>A permanent injury (scar, old wound).</summary>
+        </member>
+        <member name="F:JBFramework.KitHealKind.Chronic">
+            <summary>A chronic condition (<c>def.chronic</c>) or one that only surgery removes (a recipe with <c>removesHediff</c>).</summary>
+        </member>
+        <member name="F:JBFramework.KitHealKind.Disease">
+            <summary>An illness with an immunity race (flu, plague, malaria, sleeping sickness, wound infection, mechanites, toxic buildup...).</summary>
+        </member>
+        <member name="F:JBFramework.KitHealKind.Parasite">
+            <summary>An infection without immunity that only tending ends: gut worms, muscle parasites and modded hediffs of that shape.
+            Their severity never moves, so a cure is a removal (<see cref="M:JBFramework.KitHealth.Chance(System.Single,System.Single)"/>), never a severity drain.</summary>
+        </member>
+        <member name="F:JBFramework.KitHealKind.Acute">
+            <summary>An emergency, organ or toxic condition: heart attack, blood loss, heatstroke, hypothermia, lung rot, chemical damage,
+            cirrhosis, trauma savant, modded conditions of no known shape.</summary>
+        </member>
+        <member name="F:JBFramework.KitHealKind.Temporary">
+            <summary>A self-limiting condition: it disappears on its own or its severity falls by itself (shocks, comas, sickness after a
+            resurrection or cryptosleep, dirt in the eyes, ...). Drug side effects are Temporary too, see <see cref="M:JBFramework.KitHealth.IsSubstance(Verse.HediffDef)"/>.</summary>
+        </member>
+        <member name="F:JBFramework.KitHealKind.Derived">
+            <summary>A hediff whose severity another mod recomputes from other hediffs (More Injuries' linked conditions): heal the cause.</summary>
+        </member>
+        <member name="T:JBFramework.KitHealMask">
+            <summary>
+            What a caller is willing to cure (<see cref="M:JBFramework.KitHealth.IsCurable(Verse.Hediff,JBFramework.KitHealMask)"/>): one bit per <see cref="T:JBFramework.KitHealKind"/> and two gates.
+            <see cref="F:JBFramework.KitHealKind.Derived"/> counts as <see cref="F:JBFramework.KitHealMask.Acute"/>.
+            </summary>
+        </member>
+        <member name="F:JBFramework.KitHealMask.None">
+            <summary>Nothing.</summary>
+        </member>
+        <member name="F:JBFramework.KitHealMask.Injury">
+            <summary><see cref="F:JBFramework.KitHealKind.Injury"/>.</summary>
+        </member>
+        <member name="F:JBFramework.KitHealMask.Scar">
+            <summary><see cref="F:JBFramework.KitHealKind.Scar"/>.</summary>
+        </member>
+        <member name="F:JBFramework.KitHealMask.Chronic">
+            <summary><see cref="F:JBFramework.KitHealKind.Chronic"/>.</summary>
+        </member>
+        <member name="F:JBFramework.KitHealMask.Disease">
+            <summary><see cref="F:JBFramework.KitHealKind.Disease"/>.</summary>
+        </member>
+        <member name="F:JBFramework.KitHealMask.Parasite">
+            <summary><see cref="F:JBFramework.KitHealKind.Parasite"/>.</summary>
+        </member>
+        <member name="F:JBFramework.KitHealMask.Acute">
+            <summary><see cref="F:JBFramework.KitHealKind.Acute"/> (and <see cref="F:JBFramework.KitHealKind.Derived"/>).</summary>
+        </member>
+        <member name="F:JBFramework.KitHealMask.Temporary">
+            <summary><see cref="F:JBFramework.KitHealKind.Temporary"/> (except drug side effects, see <see cref="F:JBFramework.KitHealMask.Substances"/>).</summary>
+        </member>
+        <member name="F:JBFramework.KitHealMask.Modded">
+            <summary>Gate for hediffs of non-official mods whose kind was guessed (Acute, Temporary, Derived): without this bit they are left
+            alone even when their kind bit is set. Modded Injury, Scar, Chronic, Disease and Parasite hediffs (recognised by their structure)
+            need only their kind bit.</summary>
+        </member>
+        <member name="F:JBFramework.KitHealMask.Substances">
+            <summary>Gate for drug and food side effects (overdose, food poisoning, hangover, More Injuries' *Buildup): cured only with this
+            bit (their kind bit is not needed). Addictions and tolerances are never cured.</summary>
+        </member>
+        <member name="F:JBFramework.KitHealMask.All">
+            <summary>Every bit.</summary>
+        </member>
+        <member name="T:JBFramework.KitHealInfo">
+            <summary>
+            Optional marker on a HediffDef (<c>&lt;modExtensions&gt;&lt;li Class="JBFramework.KitHealInfo"&gt;&lt;never&gt;true&lt;/never&gt;&lt;/li&gt;</c>):
+            <see cref="F:JBFramework.KitHealInfo.never"/> = never cured by passive healing; <see cref="F:JBFramework.KitHealInfo.kind"/> = classify as that kind (None = not set). Wins over every rule.
+            </summary>
+        </member>
+        <member name="F:JBFramework.KitHealInfo.never">
+            <summary>Never cure this hediff (its kind becomes <see cref="F:JBFramework.KitHealKind.None"/>).</summary>
+        </member>
+        <member name="F:JBFramework.KitHealInfo.kind">
+            <summary>Force this kind (<see cref="F:JBFramework.KitHealKind.None"/> = not set, the rules decide).</summary>
+        </member>
+        <member name="T:JBFramework.KitHealth">
+            <summary>
+            Shared healing rules for drugs, beds and healing stations: <see cref="M:JBFramework.KitHealth.Kind(Verse.HediffDef)"/> classifies, <see cref="M:JBFramework.KitHealth.IsCurable(Verse.Hediff,JBFramework.KitHealMask)"/>
+            filters, <see cref="M:JBFramework.KitHealth.Cure(Verse.Hediff)"/> removes like vanilla's healer mech serum (both eyes of a cataract), <see cref="M:JBFramework.KitHealth.Priority(Verse.Hediff)"/> ranks "worst
+            first", <see cref="M:JBFramework.KitHealth.Chance(System.Single,System.Single)"/> turns a pass of ticks into a stateless cure chance for hediffs whose severity never moves. Per-def results
+            are cached; every call is cheap and never throws.
+            </summary>
+        </member>
+        <member name="M:JBFramework.KitHealth.Kind(Verse.HediffDef)">
+            <summary>The kind of a def (cached; null = <see cref="F:JBFramework.KitHealKind.None"/>). Per hediff, use <see cref="M:JBFramework.KitHealth.Kind(Verse.Hediff)"/>.</summary>
+        </member>
+        <member name="M:JBFramework.KitHealth.Kind(Verse.Hediff)">
+            <summary>
+            The kind of one hediff: the def's kind, <see cref="F:JBFramework.KitHealKind.Scar"/> for a permanent injury, and <see cref="F:JBFramework.KitHealKind.Excluded"/>
+            for a hidden hediff, a regrowing limb, one the Diagnostics part of Even More Injuries has not diagnosed yet (or marked "no passive
+            cure") and one an <see cref="M:JBFramework.KitHealth.AddSkip(System.Func{Verse.Hediff,System.Boolean})"/> callback protects.
+            </summary>
+        </member>
+        <member name="M:JBFramework.KitHealth.IsModded(Verse.HediffDef)">
+            <summary>True when the def comes from a mod that is not RimWorld or an official expansion.</summary>
+        </member>
+        <member name="M:JBFramework.KitHealth.IsSubstance(Verse.HediffDef)">
+            <summary>True for drug and food side effects (overdose, food poisoning, hangover, More Injuries' *Buildup, a bad hediff an
+            ingestible gives): kind <see cref="F:JBFramework.KitHealKind.Temporary"/>, cured only with <see cref="F:JBFramework.KitHealMask.Substances"/>.</summary>
+        </member>
+        <member name="M:JBFramework.KitHealth.IsCurable(Verse.Hediff,JBFramework.KitHealMask)">
+            <summary>True when passive healing that accepts <paramref name="mask"/> may cure <paramref name="h"/> (flesh pawn, kind in the mask,
+            gates <see cref="F:JBFramework.KitHealMask.Modded"/> and <see cref="F:JBFramework.KitHealMask.Substances"/>).</summary>
+        </member>
+        <member name="M:JBFramework.KitHealth.IsCurable(Verse.Hediff,JBFramework.KitHealMask,System.String@)">
+            <summary><see cref="M:JBFramework.KitHealth.IsCurable(Verse.Hediff,JBFramework.KitHealMask)"/> with the reason when not (for tooltips and diagnosis; null when curable).</summary>
+        </member>
+        <member name="M:JBFramework.KitHealth.Cure(Verse.Hediff)">
+            <summary>
+            Removes <paramref name="h"/> like vanilla's healer mech serum (<c>HealthUtility.Cure</c>: a def with <c>cureAllAtOnceIfCuredByItem</c>
+            goes from every part at once). Refuses kinds <see cref="F:JBFramework.KitHealKind.None"/> and <see cref="F:JBFramework.KitHealKind.Excluded"/> (anesthesia,
+            addictions, implants, ... can never be removed through it). True when the hediff is gone afterwards. Never throws.
+            </summary>
+        </member>
+        <member name="M:JBFramework.KitHealth.CureAll(Verse.Pawn,JBFramework.KitHealMask,JBFramework.KitHealKind[],System.Collections.Generic.List{Verse.Hediff})">
+            <summary>
+            Cures every hediff of <paramref name="p"/> that <see cref="M:JBFramework.KitHealth.IsCurable(Verse.Hediff,JBFramework.KitHealMask)"/> accepts and whose kind is in
+            <paramref name="only"/> (null = any kind): wounds first, then worst first (<see cref="M:JBFramework.KitHealth.Priority(Verse.Hediff)"/>), linked (Derived) hediffs last.
+            Adds each cured hediff to <paramref name="cured"/> (may be null) and returns their number. Derived hediffs are removed but not
+            counted or listed (they come back while their cause lasts).
+            </summary>
+        </member>
+        <member name="M:JBFramework.KitHealth.Priority(Verse.Hediff)">
+            <summary>
+            Rank for "worst first" (higher = sooner): life-threatening Acute 3, other Acute 2.5, Disease and Parasite 2, Chronic 1, Injury 0.75,
+            Scar 0.5, Temporary 0.25 (None and Excluded 0), plus 0.3 on a consciousness or sight part and up to 0.2 for how close the hediff is
+            to its lethal (or maximum) severity.
+            </summary>
+        </member>
+        <member name="M:JBFramework.KitHealth.Chance(System.Single,System.Single)">
+            <summary>Stateless cure chance of one pass that covers <paramref name="ticks"/> when a cure takes <paramref name="meanTicks"/> on
+            average: <c>1 - exp(-ticks / meanTicks)</c> (0 for no ticks, 1 for a mean of 0 or less). Save-safe: no timer per hediff.</summary>
+        </member>
+        <member name="M:JBFramework.KitHealth.AddSkip(System.Func{Verse.Hediff,System.Boolean})">
+            <summary>
+            Adds a "never cure this hediff" rule (instance level, e.g. a ritual mark the pawn's ideology values). A callback that throws counts
+            as "skip". False when <paramref name="skip"/> is null or already added.
+            </summary>
+        </member>
+        <member name="M:JBFramework.KitHealth.DefsOfKind(JBFramework.KitHealKind)">
+            <summary>Every loaded HediffDef of def kind <paramref name="k"/> (diagnosis, tests, a mod's "serious conditions" set).</summary>
+        </member>
+        <member name="F:JBFramework.KitHealth.ExcludedClasses">
+            <summary>Classes (and their subclasses) passive healing never touches.</summary>
+        </member>
+        <member name="F:JBFramework.KitHealth.ExcludedNames">
+            <summary>Natural, gene, ritual, psycasting, treatment and developer states by defName.</summary>
+        </member>
+        <member name="F:JBFramework.KitHealth.SubstanceNames">
+            <summary>Drug and food side effects by defName.</summary>
+        </member>
+        <member name="F:JBFramework.KitHealth.AcuteNames">
+            <summary>Emergency, organ and toxic conditions of no structural marker (LO's and HBG2's curated lists merged).</summary>
+        </member>
+        <member name="M:JBFramework.KitHealth.Reason(Verse.HediffDef)">
+            <summary>The rule that decided a def's kind (diagnosis and tests).</summary>
+        </member>
+        <member name="M:JBFramework.KitHealth.ClearCache">
+            <summary>Forget every cached result (tests; defs are static after loading).</summary>
+        </member>
+        <member name="M:JBFramework.KitHealth.Classify(Verse.HediffDef)">
+            <summary>The rules, in order; the first hit wins.</summary>
+        </member>
         <member name="T:JBFramework.KitMaterialMenu">
             <summary>
             The material menu for stuffed buildings, and "open it after a pick from a dropdown" for the defs a mod registers.

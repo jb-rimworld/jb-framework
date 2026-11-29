@@ -1,4 +1,4 @@
-# JB Framework API (API level 2, framework 1.1.0)
+# JB Framework API (API level 3, framework 1.2.0)
 
 Namespace `JBFramework`, assembly `JBFramework.dll` (identity: `build/Identity.props`). This is the public contract for mod authors;
 the quick start is in [README.md](README.md), the internals for contributors in [docs/CONTRIBUTING.md](docs/CONTRIBUTING.md). The snapshot
@@ -37,6 +37,7 @@ the quick start is in [README.md](README.md), the internals for contributors in 
 | `KitRequiresAttribute` | assembly attribute | stamped by JBMod.props (API level, framework version) |
 | `KitUI` | static | `Size(w, h)`, `Size(w, h, minW, minH, maxFracW, maxFracH)`, `Scale` (screen × global "Window size") for a mod's own windows; text measuring `TextH(text, w)` / `TextH(text, w, font)` (cached), `TextW(text)` / `TextW(text, font)`, `Cols(rect, gap, fractions…)` |
 | `KitStyle` | static | colours (`Accent` = drawing mod's accent, `AccentSoft`, `Grey`, `DimGrey`, `Good`, `Bad`, `Line`), `AccentOf(k)`, `Using(k)` (an `IDisposable` scope: draw as that mod in its own windows) and helpers `Heading`, `Section`, `LabelColored`, `Paragraph`, `Chip`, `Banner`, `Bar` |
+| `KitHealth`, `KitHealKind`, `KitHealMask`, `KitHealInfo` | static / enums / DefModExtension | API level 3: what passive healing (drugs, beds, healing stations) may cure, and the cure itself (below, "Healing rules") |
 | `FrameworkMod`, `FrameworkSettings`, `FrameworkGame`, `FrameworkMap` | sealed | the framework's own Mod class, settings file, the one GameComponent and the one MapComponent. Created by RimWorld; their names are in settings files and saves, so they are public and never renamed. Mods do not use them. |
 
 ### KitMod (one per mod)
@@ -197,6 +198,47 @@ No Dubs Bad Hygiene adapter: no 1.7 build of it was available to check against (
   `RemoveBills`, `RemoveDesignations`, `RemoveComponents(Func<Type, bool>, report)`
   (the mod's own Game-/World-/MapComponents out of the running game and out of every save for the rest of the session); `AddStep(k, sectionId, step)` adds a step
   to an existing section. Each step writes one report line and never throws.
+
+### Healing rules (API level 3)
+One answer for every mod that heals passively (Luciferium, medical beds, healing stations), so they all cure the same things and
+never touch the same protected ones. `KitHealth` is static, has no Harmony patch and no saved state, never throws, and caches its
+answer per HediffDef.
+- **`KitHealKind`** (one per def, refined per hediff): `None` (not a condition: everything with `isBad` false such as anesthesia, highs,
+  tolerances, implants, bionics, pregnancy, psylink, buffs; and vanilla hediffs of no known shape), `Excluded` (bad, but never cured
+  passively), `Injury`, `Scar` (a permanent injury), `Chronic` (`def.chronic`, or a target of a `removesHediff` surgery), `Disease`
+  (immunity race: flu, plague, malaria, sleeping sickness, wound infection, mechanites, toxic buildup), `Parasite` (an infection without
+  immunity that only tending ends: gut worms, muscle parasites, modded ones of that shape; severity never moves, so cure by removal with
+  `Chance`), `Acute` (lethal, life-threatening or tendable: heart attack, blood loss, heatstroke, lung rot, cirrhosis, chemical damage,
+  trauma savant; a modded hediff of no known shape), `Temporary` (disappears on its own or its severity falls), `Derived` (severity
+  recomputed from other hediffs, More Injuries' linked conditions: heal the cause).
+- **Hard exclusions** (`Excluded`, no setting can change them): addictions (`Hediff_Addiction`, a `ChemicalDef`'s addiction or tolerance,
+  genetic drug need), added parts and implants (`Hediff_Implant`/`AddedPart`, `addedPartProps`, `countsAsAddedPartOrImplant`), levels
+  (psylink), mechlink, missing parts (regrowing is a separate feature), regrowing limbs (LHM, Luciferium Overhaul), pregnancy, labour and
+  sterilisation (`preventsPregnancy`, tags `Sterilized`/`ReversibleSterilized`), natural, gene and xenogerm states (morning sickness,
+  lactating, deathrest, hemogen craving, xenogerm comas ...), psycasting states (neural heat, psychic suppression), scarification,
+  every story state of Anomaly, every def vanilla marks `everCurableByItem = false`, the life-support hediffs of More Injuries: Organ
+  Failure (a comp named `*ExternalOrganSupport*`; for a modded def any comp named `*Support*`) and applied tourniquets, developer
+  hediffs. Per hediff also: hidden ones (`Visible` false), undiagnosed or "no passive cure" ones of Even More Injuries' Diagnostics, and
+  every hediff an `AddSkip` callback protects. Anesthesia itself is `None` (not bad) and is refused by `Cure` like every excluded kind.
+- `Kind(def)`, `Kind(hediff)`, `IsModded(def)` (a non-official mod), `IsSubstance(def)` (drug and food side effects: overdose, food
+  poisoning, hangover, a bad hediff an ingestible gives, a modded `*Buildup`; kind `Temporary`).
+- **`IsCurable(hediff, mask)`** / `IsCurable(hediff, mask, out whyNot)`: flesh pawn, kind bit in `KitHealMask` (`Injury`, `Scar`,
+  `Chronic`, `Disease`, `Parasite`, `Acute` (also Derived), `Temporary`) and two gates: `Substances` (side effects are cured only with this
+  bit, no kind bit needed) and `Modded` (a modded `Acute`, `Temporary` or `Derived` hediff, whose kind was guessed, needs it in addition to
+  its kind bit; modded Injury/Scar/Chronic/Disease/Parasite are recognised by structure and need only their kind bit). `All` = every bit.
+- **`Cure(hediff)`**: vanilla's healer-serum removal (`HealthUtility.Cure`: a `cureAllAtOnceIfCuredByItem` def such as cataract goes from
+  both eyes at once); refuses `None` and `Excluded`; true when the hediff is gone.
+- **`CureAll(pawn, mask, only, cured)`**: every curable hediff (kinds in `only`, null = any): wounds first, then worst first, Derived last;
+  fills `cured` (may be null) and returns the count (Derived ones are removed but neither counted nor listed).
+- `Priority(hediff)`: "worst first" rank (life-threatening Acute 3, Acute 2.5, Disease/Parasite 2, Chronic 1, Injury 0.75, Scar 0.5,
+  Temporary 0.25, None/Excluded 0; + 0.3 on a consciousness or sight part, + up to 0.2 by severity).
+  `Chance(ticks, meanTicks)` = `1 - exp(-ticks/mean)`: a stateless cure chance per pass for hediffs without severity dynamics.
+  `AddSkip(Func<Hediff, bool>)`: a mod's own "never cure this" (e.g. a ritual mark the pawn's ideology values; a throwing callback counts as
+  skip). `DefsOfKind(kind)`: every loaded def of a def kind (a mod's "serious conditions" list, diagnosis).
+- **`KitHealInfo`** on a HediffDef: `<li Class="JBFramework.KitHealInfo"><never>true</never></li>` (never cured) or `<kind>Parasite</kind>`
+  (force a kind). Wins over every rule.
+- Mods that call it set `JBMinApiLevel` 3. Test: `jbmod <framework> fw heal` (suite `fw.heal`: every relevant vanilla and DLC def, the
+  invariants over all loaded HediffDefs, More Injuries rules on stand-in defs, and real cures on a colonist).
 
 ### Random streams 
 Deterministic, save-stable random numbers (from Hearth & Harbor's JRand), for any mod:
