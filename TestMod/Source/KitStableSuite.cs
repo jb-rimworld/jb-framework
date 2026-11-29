@@ -153,7 +153,7 @@ namespace JBFramework.Testing
                     foreach (bool editTemplate in targets)
                     {
                         k.Window.EditTemplate = editTemplate;
-                        foreach (var pg in KitSettingsWindow.BuildPages(k, KitSettingsWindow.Target(k)))
+                        foreach (var pg in KitSettingsWindow.BuildPages(k, KitSettingsWindow.Target(k)).Where(x => !x.Heading))
                         {
                             if (!dlg.IsOpen) break;
                             k.Window.SelectPage(k, pg.Id); k.Window.EditTemplate = editTemplate;

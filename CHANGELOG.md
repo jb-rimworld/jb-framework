@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.0 (2026-11-29)
+- Settings windows can now sort their areas under headings (for example "Buildings" and "Rules"), in the sidebar and on the Overview page. Mods that do not use headings look exactly as before.
+- For modders: `KitSection.InGroup(groupId, label, order)` and `KitSection.GroupLabel` (API level 2). Translated through `<Prefix>.SectionGroup.<groupId>`.
+
 ## 1.0.2 (2026-11-28)
 - Fixed for RimWorld 1.6: in the settings window of every JB mod, clicks did nothing. You could open the window and see the highlight under the mouse, but no button, page, preset, close button (X) or Close worked; only the tick boxes and sliders did. The search box dropped the keyboard focus on every mouse click, and on 1.6 that made the game lose the release of the mouse button, so no button ever fired. Now the focus is only dropped when you clear the search, and never while a mouse button is held down.
 - RimWorld 1.7 was not affected and behaves as before.

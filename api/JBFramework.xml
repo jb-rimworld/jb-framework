@@ -1584,6 +1584,9 @@
         <member name="P:JBFramework.KitSection.Desc">
             <summary>Translated description (key &lt;Prefix&gt;.Section.&lt;Id&gt;.Desc), English fallback.</summary>
         </member>
+        <member name="P:JBFramework.KitSection.GroupLabel">
+            <summary>Translated heading of the section's group (key &lt;Prefix&gt;.SectionGroup.&lt;groupId&gt;), English fallback; null without a group.</summary>
+        </member>
         <member name="M:JBFramework.KitSection.Describe(System.String)">
             <summary>The description (shown on the Overview page and the section page; key &lt;Prefix&gt;.Section.&lt;Id&gt;.Desc).</summary>
         </member>
@@ -1604,6 +1607,12 @@
         </member>
         <member name="M:JBFramework.KitSection.AvailableWhen(System.Func{System.Boolean},System.String)">
             <summary>The section exists only while <paramref name="available"/> is true; <paramref name="whyNot"/> says why not ("Needs a map with water.").</summary>
+        </member>
+        <member name="M:JBFramework.KitSection.InGroup(System.String,System.String,System.Int32)">
+            <summary>
+            Puts the section under a heading on the Overview page and in the sidebar ("Buildings", "Rules"). Sections without a group
+            come first; groups sort by <paramref name="order"/>, sections inside a group by their own order. API level 1 extension (1.1.0).
+            </summary>
         </member>
         <member name="M:JBFramework.KitSection.WithOrder(System.Int32)">
             <summary>Position among the sections (default: registration order).</summary>
@@ -1635,7 +1644,10 @@
             <summary>Registered sections, sorted by Order then registration.</summary>
         </member>
         <member name="M:JBFramework.KitSectionRegistry.Resort">
-            <summary>Stable sort by Order (equal orders keep registration order).</summary>
+            <summary>Stable sort: ungrouped sections first, then by group order, then by Order (equal orders keep registration order).</summary>
+        </member>
+        <member name="P:JBFramework.KitSectionRegistry.AnyGroups">
+            <summary>True when any section has a group (the window then draws group headings).</summary>
         </member>
         <member name="M:JBFramework.KitSectionRegistry.Available(System.String)">
             <summary>Is the section's code possible here (DLC/mod present)? Core: true; unknown ids: false.</summary>
@@ -2515,6 +2527,9 @@
             Everything is drawn against an explicit profile, so the template can be edited while a game runs. Each page draws inside its own
             exception fence, so a bad row never breaks the window.
             </summary>
+        </member>
+        <member name="F:JBFramework.KitSettingsWindow.PageEntry.Heading">
+            <summary>A group heading row (not clickable); <see cref="F:JBFramework.KitSettingsWindow.PageEntry.Id"/> starts with "heading:".</summary>
         </member>
         <member name="M:JBFramework.KitSettingsWindow.Target(JBFramework.KitMod)">
             <summary>The profile the window edits: the template, or the running save's profile ("This save").</summary>

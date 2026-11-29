@@ -1,4 +1,4 @@
-# JB Framework API (API level 1, framework 1.0.0)
+# JB Framework API (API level 2, framework 1.1.0)
 
 Namespace `JBFramework`, assembly `JBFramework.dll` (identity: `build/Identity.props`). This is the public contract for mod authors;
 the quick start is in [README.md](README.md), the internals for contributors in [docs/CONTRIBUTING.md](docs/CONTRIBUTING.md). The snapshot
@@ -65,7 +65,8 @@ Every call takes only the essentials and returns an object; everything optional 
   `OnlyWith(packageIdOrDlc)` / `OnlyWith(packageIdOrDlc, modName)` (exists only with that mod/DLC, "Needs X." otherwise),
   `AvailableWhen(func, whyNot)`, `WithOrder(n)`, `WhenSwitched(Action<bool>)`, `WithDiagnosis(Func<IEnumerable<string>>)`,
   `WithRemoval(Action<List<string>>)` (prepare-for-removal step; several calls chain), `LegacyEnabled(oldBoolField)`,
-  `LegacyDisabled(oldBoolField)` (an old switch with the opposite meaning).
+  `LegacyDisabled(oldBoolField)` (an old switch with the opposite meaning), `InGroup(groupId, label, order)` (API level 2: a heading in
+  the sidebar and on the Overview page; ungrouped sections first, then groups by order; key `<Prefix>.SectionGroup.<groupId>`).
 - **Settings** (section id first, then key, default, slider range, label, optional desc): `Bool`, `Int`, `Float`, `Percent` (stored
   0..1), `LogFloat`, `Enum<T>` (dropdown; set it in presets as `(float)(int)value`), `Silver` (typed max 10 × silver stack limit).
   Typed values may go from min(0, slider min) to max(1,000,000, slider max) (Percent: max(1, slider max)). → `KitSetting`:

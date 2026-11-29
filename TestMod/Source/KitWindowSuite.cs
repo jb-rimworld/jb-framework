@@ -139,7 +139,7 @@ namespace JBFramework.Testing
                         k.Window.EditTemplate = editTemplate;
                         var target = KitSettingsWindow.Target(k);
                         string mode = k.HasSaveProfile ? (editTemplate ? "template" : "save") : "global";
-                        var pages = KitSettingsWindow.BuildPages(k, target);
+                        var pages = KitSettingsWindow.BuildPages(k, target).Where(x => !x.Heading).ToList();
                         t.Check(pages.Count > 0 && pages.Select(p => p.Id).Distinct().Count() == pages.Count, tag + " " + mode + ": " + pages.Count + " pages, ids unique (" + string.Join(", ", pages.Select(p => p.Id)) + ")");
                         foreach (var p in pages)
                         {

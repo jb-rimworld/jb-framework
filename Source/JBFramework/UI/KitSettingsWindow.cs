@@ -22,6 +22,8 @@ namespace JBFramework
         internal sealed class PageEntry
         {
             public string Id, Label; public bool Dim; public string DimReason; public Texture2D Icon;
+            /// <summary>A group heading row (not clickable); <see cref="Id"/> starts with "heading:".</summary>
+            public bool Heading;
         }
 
         /// <summary>The profile the window edits: the template, or the running save's profile ("This save").</summary>
@@ -41,9 +43,15 @@ namespace JBFramework
                 list.Add(new PageEntry { Id = "overview", Label = KitText.K("Page.Overview", "Overview") });
             foreach (var p in k.Pages.All.Where(x => x.Order < 0)) AddPage(k, target, list, p);
             list.Add(new PageEntry { Id = "general", Label = KitText.K("Page.General", "General") });
+            string lastGroup = null;
             foreach (var s in k.Sections.All)
             {
                 if (!k.Sections.Available(s.Id) || !SectionHasRows(k, s.Id)) continue;
+                if (s.GroupId != null && s.GroupId != lastGroup)
+                {
+                    lastGroup = s.GroupId;
+                    list.Add(new PageEntry { Id = "heading:" + s.GroupId, Label = s.GroupLabel, Heading = true });
+                }
                 bool on = target.SectionOn(s.Id) && !k.Guard.IsPaused(s.Id);
                 list.Add(new PageEntry { Id = "section:" + s.Id, Label = s.Label, Dim = !on, DimReason = k.Guard.IsPaused(s.Id) ? KitText.K("Side.Paused", "paused") : KitText.K("Side.Off", "off") });
             }
@@ -51,7 +59,8 @@ namespace JBFramework
             list.Add(new PageEntry { Id = "compat", Label = KitText.K("Page.Compat", "Compatibility") });
             list.Add(new PageEntry { Id = "diagnosis", Label = KitText.K("Page.Diagnosis", "Diagnosis") });
             list.Add(new PageEntry { Id = "about", Label = KitText.K("Page.About", "About") });
-            foreach (var e in list) e.Icon = KitIcons.Page(k, e.Id);
+            foreach (var e in list) if (!e.Heading) e.Icon = KitIcons.Page(k, e.Id);
+            if (lastGroup != null) list.Insert(list.FindIndex(e => e.Id == "compat"), new PageEntry { Id = "heading:_more", Label = KitText.K("Side.More", "More"), Heading = true });
             return list;
         }
 
@@ -96,7 +105,7 @@ namespace JBFramework
             if (!InGame(k)) k.Window.EditTemplate = true;
             var target = Target(k);
             var pages = BuildPages(k, target);
-            if (pages.All(p => p.Id != k.Window.PageId)) k.Window.PageId = pages[0].Id;
+            if (pages.All(p => p.Id != k.Window.PageId) || k.Window.PageId.StartsWith("heading:")) k.Window.PageId = pages[0].Id;
 
             var side = new Rect(inRect.x, inRect.y, SideWidth(inRect.width), inRect.height);
             var main = new Rect(side.xMax + 12f, inRect.y, inRect.width - side.width - 12f, inRect.height);
@@ -142,14 +151,22 @@ namespace JBFramework
 
             float bottomH = InGame(k) ? 76f : 0f;
             var listR = new Rect(r.x, y, r.width, r.height - (y - r.y) - bottomH);
-            const float pageRowH = 34f;
-            float contentH = pages.Count * (pageRowH + 2f);
+            const float pageRowH = 34f, headRowH = 26f;
+            float contentH = pages.Sum(p => (p.Heading ? headRowH : pageRowH) + 2f);
             var view = new Rect(0, 0, listR.width - (contentH > listR.height ? 16f : 0f), contentH);
             bool anyIcon = pages.Any(p => p.Icon != null);
             Widgets.BeginScrollView(listR, ref k.Window.ScrollSide, view);
             float py = 0;
             foreach (var p in pages)
             {
+                if (p.Heading)
+                {
+                    var hr = new Rect(4f, py + 6f, view.width - 4f, headRowH - 6f);
+                    KitStyle.LabelColored(hr, (p.Label ?? "").ToUpperInvariant().Truncate(hr.width), KitStyle.Accent, TextAnchor.LowerLeft, GameFont.Tiny);
+                    GUI.color = KitStyle.Line; Widgets.DrawLineHorizontal(4f, py + headRowH, view.width - 4f); GUI.color = Color.white;
+                    py += headRowH + 2f;
+                    continue;
+                }
                 var row = new Rect(0, py, view.width, pageRowH);
                 bool sel = p.Id == k.Window.PageId;
                 if (sel) { Widgets.DrawBoxSolid(row, KitStyle.AccentSoft); Widgets.DrawBoxSolid(new Rect(row.x, row.y, 3f, row.height), KitStyle.Accent); }
@@ -330,7 +347,18 @@ namespace JBFramework
             if (k.Sections.All.Count > 0)
             {
                 y += KitStyle.Section(0f, y, w, KitText.K("Overview.Sections", "Sections"));
-                foreach (var s in k.Sections.All) y += DrawSectionRow(k, 0f, y, w, s, target) + 2f;
+                string lastGroup = null;
+                foreach (var s in k.Sections.All)
+                {
+                    if (s.GroupId != null && s.GroupId != lastGroup)
+                    {
+                        lastGroup = s.GroupId;
+                        y += 6f;
+                        KitStyle.LabelColored(new Rect(0f, y, w, 22f), s.GroupLabel ?? s.GroupId, KitStyle.Accent, TextAnchor.LowerLeft, GameFont.Small);
+                        y += 24f;
+                    }
+                    y += DrawSectionRow(k, 0f, y, w, s, target) + 2f;
+                }
             }
             else if (k.Presets.All.Count == 0)
             {

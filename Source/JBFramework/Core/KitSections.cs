@@ -24,6 +24,8 @@ namespace JBFramework
         internal string LegacyEnabledField;
         internal bool LegacyEnabledInverted;
         internal string RequiresPackageId, RequiresModName;
+        internal string GroupId, GroupLabelEn;
+        internal int GroupOrder;
 
         /// <summary>The section id ("walls"). Settings, pages and caretaker checks refer to it.</summary>
         public string Id { get; internal set; }
@@ -31,6 +33,8 @@ namespace JBFramework
         public string Label => Owner.Key("Section." + Id).TranslateOr(LabelEn ?? Id);
         /// <summary>Translated description (key &lt;Prefix&gt;.Section.&lt;Id&gt;.Desc), English fallback.</summary>
         public string Desc => Owner.Key("Section." + Id + ".Desc").TranslateOr(DescEn ?? "");
+        /// <summary>Translated heading of the section's group (key &lt;Prefix&gt;.SectionGroup.&lt;groupId&gt;), English fallback; null without a group.</summary>
+        public string GroupLabel => GroupId == null ? null : Owner.Key("SectionGroup." + GroupId).TranslateOr(GroupLabelEn ?? GroupId);
         internal string RequiresLabel
         {
             get
@@ -64,6 +68,16 @@ namespace JBFramework
         }
         /// <summary>The section exists only while <paramref name="available"/> is true; <paramref name="whyNot"/> says why not ("Needs a map with water.").</summary>
         public KitSection AvailableWhen(Func<bool> available, string whyNot) { AvailableFunc = available; RequiresText = whyNot; RequiresPackageId = null; return this; }
+        /// <summary>
+        /// Puts the section under a heading on the Overview page and in the sidebar ("Buildings", "Rules"). Sections without a group
+        /// come first; groups sort by <paramref name="order"/>, sections inside a group by their own order. API level 1 extension (1.1.0).
+        /// </summary>
+        public KitSection InGroup(string groupId, string labelEn, int order)
+        {
+            GroupId = string.IsNullOrEmpty(groupId) ? null : groupId; GroupLabelEn = labelEn; GroupOrder = order;
+            Owner?.Sections.Resort();
+            return this;
+        }
         /// <summary>Position among the sections (default: registration order).</summary>
         public KitSection WithOrder(int order) { Order = order; Owner?.Sections.Resort(); return this; }
         /// <summary>Called when the section is switched in the current profile (true = on). Runs even while the section is paused, so it can settle what it holds.</summary>
@@ -108,8 +122,22 @@ namespace JBFramework
             return s;
         }
 
-        /// <summary>Stable sort by Order (equal orders keep registration order).</summary>
-        public void Resort() { var o = All.ToList(); All.Sort((a, b) => a.Order != b.Order ? a.Order.CompareTo(b.Order) : o.IndexOf(a).CompareTo(o.IndexOf(b))); }
+        /// <summary>Stable sort: ungrouped sections first, then by group order, then by Order (equal orders keep registration order).</summary>
+        public void Resort()
+        {
+            var o = All.ToList();
+            All.Sort((a, b) =>
+            {
+                int ga = a.GroupId == null ? 0 : 1, gb = b.GroupId == null ? 0 : 1;
+                if (ga != gb) return ga.CompareTo(gb);
+                if (ga == 1 && a.GroupOrder != b.GroupOrder) return a.GroupOrder.CompareTo(b.GroupOrder);
+                if (ga == 1 && a.GroupId != b.GroupId) return string.CompareOrdinal(a.GroupId, b.GroupId);
+                return a.Order != b.Order ? a.Order.CompareTo(b.Order) : o.IndexOf(a).CompareTo(o.IndexOf(b));
+            });
+        }
+
+        /// <summary>True when any section has a group (the window then draws group headings).</summary>
+        public bool AnyGroups => All.Any(s => s.GroupId != null);
 
         public KitSection Find(string id) => id != null && byId.TryGetValue(id, out var s) ? s : null;
 
