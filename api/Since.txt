@@ -41,3 +41,4 @@
 3	JBFramework.KitHealth: method public static System.Single Chance(System.Single ticks, System.Single meanTicks)
 3	JBFramework.KitHealth: method public static System.Single Priority(Verse.Hediff h)
 3	JBFramework.KitHealth: type static class JBFramework.KitHealth
+3	JBFramework.KitRemoval: method public static System.Void RemoveFromFilters(System.Func<Verse.ThingDef, System.Boolean> which, System.Collections.Generic.List<System.String> report)

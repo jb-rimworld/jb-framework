@@ -2443,6 +2443,14 @@
         <member name="M:JBFramework.KitRemoval.RemoveThings(System.Func{Verse.ThingDef,System.Boolean},System.Collections.Generic.List{System.String},System.Boolean)">
             <summary>Like <see cref="M:JBFramework.KitRemoval.RemoveThings(System.Func{Verse.ThingDef,System.Boolean},System.Collections.Generic.List{System.String})"/>; <paramref name="refund"/> false = no deconstruction refund.</summary>
         </member>
+        <member name="M:JBFramework.KitRemoval.RemoveFromFilters(System.Func{Verse.ThingDef,System.Boolean},System.Collections.Generic.List{System.String})">
+            <summary>
+            Takes the matching defs out of every thing filter a save keeps: apparel policies, storage zones, storage groups, storage
+            buildings and comps, and bill ingredient filters (on buildings and pawns). A filter saves its allowed defs by name, so a
+            stockpile that allows "all buildings" names every minifiable building of the mod and loading the save without the mod logs
+            "Could not load reference" errors. <see cref="M:JBFramework.KitRemoval.RemoveThings(System.Func{Verse.ThingDef,System.Boolean},System.Collections.Generic.List{System.String})"/> calls it (API level 3).
+            </summary>
+        </member>
         <member name="M:JBFramework.KitRemoval.RemoveHediffs(System.Func{Verse.HediffDef,System.Boolean},System.Collections.Generic.List{System.String})">
             <summary>Removes the matching hediffs from every pawn (maps, caravans, world pawns).</summary>
         </member>

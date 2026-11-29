@@ -18,6 +18,7 @@
   <JBF.Tier.MakeItCount>Make them tier {0} ({1} buildings)</JBF.Tier.MakeItCount>
   <JBF.Tier.SomeFailed>{0} buildings could not change tier (see the log).</JBF.Tier.SomeFailed>
   <JBF.Removal.Things>{0} things removed</JBF.Removal.Things>
+  <JBF.Removal.Filters>{0} filter entries cleared</JBF.Removal.Filters>
   <JBF.Removal.Hediffs>{0} health conditions removed</JBF.Removal.Hediffs>
   <JBF.Removal.Bills>{0} bills deleted</JBF.Removal.Bills>
   <JBF.Removal.Designations>{0} designations removed</JBF.Removal.Designations>

@@ -107,6 +107,42 @@ namespace JBFramework
                 }
                 return KitText.K("Removal.Things", "{0} things removed", n);
             });
+            RemoveFromFilters(which, report);
+        }
+
+        /// <summary>
+        /// Takes the matching defs out of every thing filter a save keeps: apparel policies, storage zones, storage groups, storage
+        /// buildings and comps, and bill ingredient filters (on buildings and pawns). A filter saves its allowed defs by name, so a
+        /// stockpile that allows "all buildings" names every minifiable building of the mod and loading the save without the mod logs
+        /// "Could not load reference" errors. <see cref="RemoveThings(Func{ThingDef, bool}, List{string})"/> calls it (API level 3).
+        /// </summary>
+        public static void RemoveFromFilters(Func<ThingDef, bool> which, List<string> report)
+        {
+            if (which == null || Current.Game == null) return;
+            Step(report, "filters", () =>
+            {
+                var filters = new HashSet<ThingFilter>();
+                void Add(ThingFilter f) { if (f != null) filters.Add(f); }
+                foreach (var p in Current.Game.outfitDatabase?.AllOutfits ?? new List<ApparelPolicy>()) Add(p?.filter);
+                foreach (var map in Find.Maps)
+                {
+                    foreach (var z in map.zoneManager.AllZones) if (z is IStoreSettingsParent sp) Add(sp.GetStoreSettings()?.filter);
+                    foreach (var g in map.storageGroups?.StorageGroupsForReading ?? new List<StorageGroup>()) Add(g.GetStoreSettings()?.filter);
+                    foreach (var t in map.listerThings.AllThings)
+                    {
+                        if (t is IStoreSettingsParent sp) Add(sp.GetStoreSettings()?.filter);
+                        if (t is ThingWithComps tw) foreach (var c in tw.AllComps) if (c is IStoreSettingsParent cp) Add(cp.GetStoreSettings()?.filter);
+                        if (t is IBillGiver bg && bg.BillStack != null) foreach (var b in bg.BillStack.Bills) Add(b?.ingredientFilter);
+                    }
+                    foreach (var p in map.mapPawns.AllPawns) if (p.BillStack != null) foreach (var b in p.BillStack.Bills) Add(b?.ingredientFilter);
+                }
+                var defs = DefDatabase<ThingDef>.AllDefsListForReading.Where(d => Matches(d, which)).ToList();
+                int n = 0;
+                foreach (var f in filters)
+                    foreach (var d in defs)
+                        if (f.Allows(d)) { f.SetAllow(d, false); n++; }
+                return KitText.K("Removal.Filters", "{0} filter entries cleared", n);
+            });
         }
 
         /// <summary>Removes the matching hediffs from every pawn (maps, caravans, world pawns).</summary>

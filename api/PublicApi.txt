@@ -376,6 +376,7 @@ JBFramework.KitRemoval: method public static System.Boolean AddStep(JBFramework.
 JBFramework.KitRemoval: method public static System.Void RemoveBills(System.Func<Verse.RecipeDef, System.Boolean> which, System.Collections.Generic.List<System.String> report)
 JBFramework.KitRemoval: method public static System.Void RemoveComponents(System.Func<System.Type, System.Boolean> which, System.Collections.Generic.List<System.String> report)
 JBFramework.KitRemoval: method public static System.Void RemoveDesignations(System.Func<Verse.DesignationDef, System.Boolean> which, System.Collections.Generic.List<System.String> report)
+JBFramework.KitRemoval: method public static System.Void RemoveFromFilters(System.Func<Verse.ThingDef, System.Boolean> which, System.Collections.Generic.List<System.String> report)
 JBFramework.KitRemoval: method public static System.Void RemoveGenes(System.Func<Verse.GeneDef, System.Boolean> which, System.Collections.Generic.List<System.String> report)
 JBFramework.KitRemoval: method public static System.Void RemoveHediffs(System.Func<Verse.HediffDef, System.Boolean> which, System.Collections.Generic.List<System.String> report)
 JBFramework.KitRemoval: method public static System.Void RemoveThings(System.Func<Verse.ThingDef, System.Boolean> which, System.Collections.Generic.List<System.String> report)
