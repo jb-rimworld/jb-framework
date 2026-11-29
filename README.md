@@ -8,6 +8,9 @@ A RimWorld mod that other mods list as a dependency. It gives your mod, for free
 - **typed settings** (on/off, numbers, percent, log sliders, enum dropdowns, silver) with legacy migration from your old settings file;
 - **error fences**: an exception in your code is logged once, three in a row pause only that section (the player gets a letter and a
   Resume button), never the game and never another mod;
+- **healing rules** (`KitHealth`, API level 3): one shared answer to "what may passive healing cure", for drugs, medical beds and healing
+  stations: injuries, scars, chronic conditions, diseases, parasites (gut worms, muscle parasites), emergencies and modded conditions, and
+  what is never touched (anesthesia, addictions, implants, pregnancy, psylinks, life support, hidden or undiagnosed conditions);
 - a **compatibility knowledge base** (60+ known mods with tags, pitfalls and advice), detection helpers and small adapters
   (Combat Extended, Humanoid Alien Races, Nice Bill Tab, Vanilla Expanded pipe networks);
 - **shared functions**: material menu after an architect dropdown pick, one architect entry per building family, a "change tier"
@@ -119,7 +122,9 @@ when your defs are gone. What to do for "Prepare for removal" = zero red errors 
 1. Keep every piece of your own state in `r.SaveData` / `r.MapData` (never a component of your own). Old components: `r.LegacyComponent(typeof(Old))`.
 2. Give one section `.WithRemoval(report => { … })` that calls, with `d => d.modContentPack == Content` (or your own test):
    `KitRemoval.RemoveThings` (spawned, minified, blueprints and frames, in containers, inventories, equipment, apparel, caravan cargo),
-   `RemoveHediffs`, `RemoveGenes`, `RemoveThoughts`, `RemoveBills`, `RemoveDesignations`, and
+   `RemoveHediffs`, `RemoveGenes`, `RemoveThoughts`, `RemoveBills`, `RemoveDesignations`,
+   `KitRemoval.RemoveFromFilters` (since 1.2.0, API level 3: clears your defs from every stockpile, shelf, outfit, food and reading policy and bill
+   filter; `RemoveThings` calls it, so a stockpile that allowed "all buildings" no longer logs "Could not load reference"), and
    `KitRemoval.RemoveComponents(t => t.Assembly == typeof(MyMod).Assembly, report)` for anything left.
 3. Not covered by the framework (do it yourself if your mod has them): pawns of your own races or kinds, things of vanilla defs made of
    YOUR material (stuff), research projects, abilities, precepts, factions, world objects, quests.

@@ -195,7 +195,7 @@ No Dubs Bad Hygiene adapter: no 1.7 build of it was available to check against (
   remembered), the latest edit is live, a restore removes only this mod's edit and falls back to another mod's edit or the original.
 - **`KitRemoval`**: building blocks for a section's `WithRemoval` step: `RemoveThings(defs, report)` / `RemoveThings(defs, report, refund)` (maps, minified, blueprints,
   frames, containers, carried things, caravan cargo, inventories, equipment, apparel), `RemoveHediffs`, `RemoveGenes`, `RemoveThoughts` (memories),
-  `RemoveBills`, `RemoveDesignations`, `RemoveComponents(Func<Type, bool>, report)`
+  `RemoveBills`, `RemoveDesignations`, `RemoveFromFilters(Func<ThingDef, bool>, report)` (API level 3: the defs out of every stockpile, shelf, outfit, food and reading policy and bill filter; `RemoveThings` calls it), `RemoveComponents(Func<Type, bool>, report)`
   (the mod's own Game-/World-/MapComponents out of the running game and out of every save for the rest of the session); `AddStep(k, sectionId, step)` adds a step
   to an existing section. Each step writes one report line and never throws.
 
