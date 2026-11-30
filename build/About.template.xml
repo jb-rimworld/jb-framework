@@ -21,7 +21,7 @@
   <loadAfter>
     <li>brrainz.harmony</li>
   </loadAfter>
-  <description>The shared foundation of the RimWorld mods by @AUTHOR@. It adds no items, buildings or events. Since 1.3 it includes Dispatch, a notification center that sorts, counts and folds letters and messages (raids, deaths, traders and quests stay loud); switch it off in Mod settings → JB Framework → Dispatch, and everything is vanilla again. Steam installs it when you subscribe to a mod that needs it. If a mod you already had was updated to need it, that mod stays switched off (your colony loses nothing) and shows one message at the main menu with a button that installs this framework and restarts the game. Without Steam: https://github.com/jb-rimworld/jb-framework#install
+  <description>The shared foundation of the RimWorld mods by @AUTHOR@. It adds no items, buildings or events. It does, since 1.3, bring one thing of its own: Dispatch, a notification center that sorts, counts and folds letters and messages (raids, deaths, traders and quests stay loud), switched on. Not your taste? Mod settings → JB Framework → Dispatch, off, and every unread letter is back in the vanilla column. Steam installs it when you subscribe to a mod that needs it. If a mod you already had was updated to need it, that mod stays switched off (your colony loses nothing) and shows one message at the main menu with a button that installs this framework and restarts the game. Without Steam: https://github.com/jb-rimworld/jb-framework#install
 
 What it gives those mods:
 - the settings window from Hearth and Harbor: sidebar, search, presets, areas you can switch off as a whole, values per save

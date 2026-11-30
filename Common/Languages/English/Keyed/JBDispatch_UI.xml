@@ -25,7 +25,7 @@
   <JBD.UI.CompatDismissAll>Works. It clears only the letters in the vanilla stack; "Mark all read" in Dispatch does the rest.</JBD.UI.CompatDismissAll>
   <JBD.UI.CompatNone>None of the mods Dispatch knows about are active. Letters and messages of all other mods are sorted through the vanilla funnels anyway.</JBD.UI.CompatNone>
   <JBD.UI.CompatRW>Works. Its "started research" messages are folded; Dispatch's auto-pick stays off.</JBD.UI.CompatRW>
-  <JBD.UI.CompatRimling>Works. Its research queue is taken over once per world.</JBD.UI.CompatRimling>
+  <JBD.UI.CompatRimling>Works. Its research queue is taken over once per colony.</JBD.UI.CompatRimling>
   <JBD.UI.CompatVRP>Works. Raid letters keep their live labels and stay loud.</JBD.UI.CompatVRP>
   <JBD.UI.CompatVRPQ>Works. Its queue wins; Dispatch's research queue stays hidden.</JBD.UI.CompatVRPQ>
   <JBD.UI.DefaultIs>Default ({0})</JBD.UI.DefaultIs>

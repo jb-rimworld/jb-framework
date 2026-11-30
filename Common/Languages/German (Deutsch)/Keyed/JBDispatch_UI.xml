@@ -25,7 +25,7 @@
   <JBD.UI.CompatDismissAll>Läuft. Es räumt nur die Briefe im Stapel des Grundspiels; „Alle gelesen“ in Dispatch erledigt den Rest.</JBD.UI.CompatDismissAll>
   <JBD.UI.CompatNone>Keine der Mods, die Dispatch kennt, ist aktiv. Briefe und Meldungen aller anderen Mods werden ohnehin über die Wege des Grundspiels sortiert.</JBD.UI.CompatNone>
   <JBD.UI.CompatRW>Läuft. Seine „Forschung begonnen“-Meldungen werden gebündelt; die automatische Auswahl von Dispatch bleibt aus.</JBD.UI.CompatRW>
-  <JBD.UI.CompatRimling>Läuft. Seine Forschungswarteschlange wird einmal pro Welt übernommen.</JBD.UI.CompatRimling>
+  <JBD.UI.CompatRimling>Läuft. Seine Forschungswarteschlange wird einmal pro Kolonie übernommen.</JBD.UI.CompatRimling>
   <JBD.UI.CompatVRP>Läuft. Überfallbriefe behalten ihre Live-Beschriftung und bleiben laut.</JBD.UI.CompatVRP>
   <JBD.UI.CompatVRPQ>Läuft. Seine Warteschlange gewinnt; die Forschungswarteschlange von Dispatch bleibt verborgen.</JBD.UI.CompatVRPQ>
   <JBD.UI.DefaultIs>Standard ({0})</JBD.UI.DefaultIs>

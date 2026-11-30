@@ -306,11 +306,7 @@ namespace JBDispatch
             if (classicLabelCount != letters.Count || classicLabelScreen != UI.screenWidth || Time.frameCount - classicLabelFrame > 60)
             {
                 classicLabelCount = letters.Count; classicLabelScreen = UI.screenWidth; classicLabelFrame = Time.frameCount;
-                if (postLabel == null)
-                {
-                    try { postLabel = AccessTools.MethodDelegate<Func<Letter, string>>(AccessTools.Method(typeof(Letter), "PostProcessedLabel"), null, true); }
-                    catch { postLabel = l => l.Label; }
-                }
+                EnsurePostLabel();
                 float widest = 0f;
                 var of = Text.Font; Text.Font = GameFont.Small;
                 try
@@ -332,6 +328,14 @@ namespace JBDispatch
 
         // ------------------------------------------------------------------------------------------------------------ lane geometry
         static Func<Letter, string> postLabel;
+
+        // Letter.PostProcessedLabel (virtual, not public) as an open-instance delegate; falls back to Label
+        static void EnsurePostLabel()
+        {
+            if (postLabel != null) return;
+            try { postLabel = (Func<Letter, string>)Delegate.CreateDelegate(typeof(Func<Letter, string>), AccessTools.Method(typeof(Letter), "PostProcessedLabel")); }
+            catch { postLabel = l => l.Label; }
+        }
         static int laneLabelVersion = int.MinValue, laneLabelCount = -1, laneLabelFrame = -1000; static float laneLabelW, laneLabelScreen;
 
         /// <summary>
@@ -345,11 +349,7 @@ namespace JBDispatch
             if (laneLabelVersion != DispatchView.Version || laneLabelCount != drawn.Count || laneLabelScreen != UI.screenWidth || Time.frameCount - laneLabelFrame > 60)
             {
                 laneLabelVersion = DispatchView.Version; laneLabelCount = drawn.Count; laneLabelScreen = UI.screenWidth; laneLabelFrame = Time.frameCount;
-                if (postLabel == null)
-                {
-                    try { postLabel = AccessTools.MethodDelegate<Func<Letter, string>>(AccessTools.Method(typeof(Letter), "PostProcessedLabel"), null, true); }
-                    catch { postLabel = l => l.Label; }
-                }
+                EnsurePostLabel();
                 float widest = 0f;
                 var of = Text.Font; Text.Font = GameFont.Small;
                 try

@@ -24,7 +24,7 @@ A RimWorld mod that other mods list as a dependency. It gives your mod, for free
 - an in-game **test harness** and one command per mod (`tools/jbmod`) for builds, tests, save round trips, removal and addition, also for
   mods that do not use the framework.
 
-On its own it adds nothing to a game except one entry in Mod settings. MIT licence. Author: Julius Berger.
+On its own it adds no items, buildings or events. It does bring Dispatch, the notification center below, switched on; one tick box in Mod settings turns it off. MIT licence. Author: Julius Berger.
 
 **Built and tested on RimWorld 1.7. The 1.6 build is best effort** (compiled against RimWorld 1.6.4871; since 1.0.2 the settings
 windows and the welcome cards are also clicked through once in a real 1.6 game, the rest is only checked statically). Depends only on Harmony.
@@ -46,7 +46,7 @@ Without Steam (GOG, a DRM-free copy, an offline PC), or when the automatic insta
 3. Start RimWorld, open **Mods**, switch on **JB Framework** and drag it **directly above** the first mod that needs it (below Harmony).
    Save the mod list and restart when the game asks.
 
-JB Framework adds nothing of its own to a game, so there is nothing to set up after that: the mods that need it simply work again.
+JB Framework adds no content of its own (only Dispatch, which you can switch off), so there is nothing to set up after that: the mods that need it simply work again.
 
 ## Quick start
 
@@ -142,11 +142,11 @@ the integration's code. `KitDetect.IsActive(id)` and `KitKnown` answer the rest.
 <a id="dispatch"></a>
 ## Dispatch
 
-Dispatch is the framework's notification center (section `dispatch`, switch it off and every letter is a plain vanilla letter again).
+Dispatch is the framework's notification center (section `dispatch`; switch it off and every unread letter is back in the vanilla column at once).
 Raids, deaths, traders, quests and anything with a timer or a choice stay loud vanilla letters; everything else is sorted into categories
 and waits as a counted tile in the letter column, with a drawer, a full history window, folded message bursts, focus mode, presets
 (Vanilla, Balanced, Quiet, Verbose) and a research part (no pausing "research finished" window, one bundle for many projects, a queue).
-Nothing of it is saved in the `.rws`: read flags, snoozes and the queue live beside the save in `Config/JBDispatch/<world>.xml`.
+Nothing of it is saved in the `.rws`: unread letters stay in the game's own letter stack (hidden while docked), and read flags, snoozes, the research queue and a "Stop research" live in one file per game, `Config/JBDispatch/<worldKey>_<game fingerprint hash>.xml` (fingerprint: start tick, starting tile, scenario; a file of another game is ignored). The setting "Classic letter column" leaves every letter a vanilla tile and draws only the Dispatch button above the column.
 
 The engine is a separate assembly, `JBDispatch.dll`, that references only the game and Harmony. The framework ships it next to
 `JBFramework.dll`; the same file (byte-identical) is the standalone mod **Dispatch** (`juliusberger.dispatch`, see

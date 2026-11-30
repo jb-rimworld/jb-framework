@@ -491,7 +491,7 @@ namespace JBDispatch
                 Add("net.avilmask.rimworld.mod.ResearchWhatever", "JBD.UI.CompatRW", "Works. Its \"started research\" messages are folded; Dispatch's auto-pick stays off.");
                 Add("A3I.Mods.VRPQ", "JBD.UI.CompatVRPQ", "Works. Its queue wins; Dispatch's research queue stays hidden.");
                 Add("visibleraidpoints.1trickPwnyta", "JBD.UI.CompatVRP", "Works. Raid letters keep their live labels and stay loud.");
-                Add("juliusberger00.rimling", "JBD.UI.CompatRimling", "Works. Its research queue is taken over once per world.");
+                Add("juliusberger00.rimling", "JBD.UI.CompatRimling", "Works. Its research queue is taken over once per colony.");
                 Add("arakos.callatrader.acat", "JBD.UI.CompatCAT", "Works. Trader selection letters stay in the lane and are never dismissed for you.");
             }
             if (compat.Count == 0)
