@@ -257,10 +257,10 @@ as the standalone mod "Dispatch"). Every member is static, never throws and does
   Dispatch) with that category, kind and tier. Safety floors always apply: a category such as `threats`, a letter with a timeout or a
   choice that needs an answer, a death or a big threat is never below `Important`.
 - **`Unread(category)`** (null = all), **`Active`** (on and not the Vanilla preset).
-- Research queue: **`Queue`** (defNames, next first, a copy), **`Enqueue(defName)`** (with missing prerequisites in front when the player
+- Research queue: **`Queue`** (defNames, next first, a copy; kept while Dispatch is off, so check `QueueActive`), **`Enqueue(defName)`** (with missing prerequisites in front when the player
   wants that; false when refused), **`Dequeue(defName)`**, **`ClearQueue()`**, **`QueueActive`** (false while another mod owns the queue:
   Vanilla Research Panel (Queue), ResearchPal and friends, a replaced research tab, Rimling's research assist). The queue is stored beside
-  the save per world, never in it; the next project starts on the tick after one finishes.
+  the save per game, never in it; the next project starts on the tick after one finishes.
 - Mods that call it set `JBMinApiLevel` 4. Tests: suites `fw.dispatch.*` (`jbmod <framework> test fw.dispatch.classify,…`).
 
 ### Random streams 

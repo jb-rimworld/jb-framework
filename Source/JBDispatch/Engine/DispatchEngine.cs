@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Reflection;
 using HarmonyLib;
@@ -25,6 +26,7 @@ namespace JBDispatch
         static Harmony harmony;
         static readonly List<string> failures = new List<string>();
         static readonly List<MethodBase> patched = new List<MethodBase>();
+        static readonly HashSet<string> failedSites = new HashSet<string>();
         static AccessTools.FieldRef<Message, int> messageId;
 
         /// <summary>The host that started the engine (null before).</summary>
@@ -87,7 +89,8 @@ namespace JBDispatch
             Patch("LetterStack.ReceiveLetter", AccessTools.Method(typeof(LetterStack), "ReceiveLetter", new[] { typeof(Letter), typeof(string), typeof(int), typeof(bool) }),
                 prefix: M(typeof(P_ReceiveLetter), "Prefix"), postfix: M(typeof(P_ReceiveLetter), "Postfix"));
             Patch("LetterStack.RemoveLetter", AccessTools.Method(typeof(LetterStack), "RemoveLetter", new[] { typeof(Letter) }), postfix: M(typeof(P_RemoveLetter), "Postfix"));
-            Patch("LetterStack.LettersOnGUI", AccessTools.Method(typeof(LetterStack), "LettersOnGUI", new[] { typeof(float) }), prefix: M(typeof(P_LettersOnGUI), "Prefix"));
+            Patch("LetterStack.LettersOnGUI", AccessTools.Method(typeof(LetterStack), "LettersOnGUI", new[] { typeof(float) }),
+                prefix: M(typeof(P_LettersOnGUI), "Prefix"), postfix: M(typeof(P_LettersOnGUI), "Postfix"));
             Patch("LetterStack.LetterStackUpdate", AccessTools.Method(typeof(LetterStack), "LetterStackUpdate"), postfix: M(typeof(P_Update), "Postfix"));
             Patch("LetterStack.LetterStackTick", AccessTools.Method(typeof(LetterStack), "LetterStackTick"), postfix: M(typeof(P_Tick), "Postfix"));
             if (msgOk)
@@ -100,6 +103,7 @@ namespace JBDispatch
                 prefix: M(typeof(P_SendIncidentLetter), "Prefix"), finalizer: M(typeof(P_SendIncidentLetter), "Finalizer"));
             Patch("GameDataSaveLoader.SaveGame", AccessTools.Method(typeof(GameDataSaveLoader), "SaveGame", new[] { typeof(string) }), postfix: M(typeof(P_Save), "Postfix"));
             Patch("GenScene.GoToMainMenu", AccessTools.Method(typeof(GenScene), "GoToMainMenu"), prefix: M(typeof(P_MainMenu), "Prefix"));
+            Patch("Game.Dispose", AccessTools.Method(typeof(Game), "Dispose"), prefix: M(typeof(P_GameDispose), "Prefix"), postfix: M(typeof(P_GameDispose), "Postfix"));
             Patch("Game.FinalizeInit", AccessTools.Method(typeof(Game), "FinalizeInit"), postfix: M(typeof(P_FinalizeInit), "Postfix"));
             DispatchResearch.Apply(Patch);   // research part (contract 3.6): Research/DispatchResearch.cs
         }
@@ -129,7 +133,18 @@ namespace JBDispatch
         internal static void Warn(string text) { try { Host?.Log(DispatchLogLevel.Warn, text); } catch { } }
         internal static void Fail(string site, Exception e)
         {
+            if (site != null) failedSites.Add(site);
             try { if (Host != null) Host.Fail(site, e); else Log.Error("[Dispatch] " + site + ": " + e); } catch { }
+        }
+
+        /// <summary>
+        /// A guarded site ran without an error. Only a site that failed before is reported to the host (which then resets its count, so
+        /// only failures in a row pause the engine); for every other site this is one HashSet count check.
+        /// </summary>
+        internal static void Ok(string site)
+        {
+            if (failedSites.Count == 0 || site == null || !failedSites.Remove(site)) return;
+            try { Host?.Ok(site); } catch { }
         }
 
         /// <summary>Lines for the host's diagnosis report.</summary>
@@ -149,7 +164,11 @@ namespace JBDispatch
         }
 
         // ============================================================================================================ game hooks
-        /// <summary>The host switched the feature on or off (section switch, guard pause).</summary>
+        /// <summary>
+        /// The host switched the feature on or off (section switch, guard pause). Off needs no clean-up for letters: Dispatch never takes an
+        /// unread letter out of the vanilla stack (docked letters are only hidden from drawing), so the vanilla column shows every unread
+        /// letter again at once; only letters the player read in Dispatch (and muted ones, which are history only) left the stack.
+        /// </summary>
         public static void OnSwitched(bool on)
         {
             if (!Started || Current.Game == null || Current.ProgramState != ProgramState.Playing) return;
@@ -179,13 +198,14 @@ namespace JBDispatch
             static void Prefix(Letter __0, int __2, ref bool __3, out DispatchLetters.State __state)
             {
                 __state = null;
-                try { DispatchLetters.Prefix(__0, __2, ref __3, ref __state); }
+                if (!UnityData.IsInMainThread) return;   // never touch the engine's state from another thread
+                try { DispatchLetters.Prefix(__0, __2, ref __3, ref __state); Ok("ReceiveLetter.Prefix"); }
                 catch (Exception e) { __state = null; Fail("ReceiveLetter.Prefix", e); }
             }
             static void Postfix(Letter __0, DispatchLetters.State __state)
             {
                 if (__state == null) return;
-                try { DispatchLetters.Postfix(__0, __state); }
+                try { DispatchLetters.Postfix(__0, __state); Ok("ReceiveLetter.Postfix"); }
                 catch (Exception e) { Fail("ReceiveLetter.Postfix", e); }
             }
         }
@@ -194,7 +214,8 @@ namespace JBDispatch
         {
             static void Postfix(Letter __0)
             {
-                try { DispatchLetters.Removed(__0); } catch (Exception e) { Fail("RemoveLetter.Postfix", e); }
+                if (!UnityData.IsInMainThread) return;
+                try { DispatchLetters.Removed(__0); Ok("RemoveLetter.Postfix"); } catch (Exception e) { Fail("RemoveLetter.Postfix", e); }
             }
         }
 
@@ -203,8 +224,15 @@ namespace JBDispatch
             static bool Prefix(LetterStack __instance, float __0)
             {
                 if (!DispatchEngine.Intercepting || DispatchSettings.Current.classicRail) return true;
-                try { return !DispatchRail.Draw(__instance, __0); }
+                try { bool drew = DispatchRail.Draw(__instance, __0); Ok("Rail.Draw"); return !drew; }
                 catch (Exception e) { Fail("Rail.Draw", e); return true; }
+            }
+            // classic letter column: vanilla drew the letters; the Dispatch button sits above them (the drawer's entry point)
+            static void Postfix(LetterStack __instance, float __0)
+            {
+                if (!DispatchSettings.Current.classicRail || !DispatchEngine.Intercepting) return;
+                try { DispatchRail.DrawClassicButton(__instance, __0); Ok("Rail.ClassicButton"); }
+                catch (Exception e) { Fail("Rail.ClassicButton", e); }
             }
         }
 
@@ -214,7 +242,7 @@ namespace JBDispatch
             {
                 DispatchSettings.Update();
                 if (!DispatchEngine.Observing) return;
-                try { DispatchStore.Update(); } catch (Exception e) { Fail("Store.Update", e); }
+                try { DispatchStore.Update(); Ok("Store.Update"); } catch (Exception e) { Fail("Store.Update", e); }
             }
         }
 
@@ -228,6 +256,7 @@ namespace JBDispatch
                     int t = Find.TickManager.TicksGame;
                     DispatchStore.Tick(t);
                     Dispatch.RunTickHooks(t);
+                    Ok("Store.Tick");
                 }
                 catch (Exception e) { Fail("Store.Tick", e); }
             }
@@ -235,17 +264,20 @@ namespace JBDispatch
 
         static class P_Message
         {
+            // messages from worker threads (async long events, threading mods) pass through untouched: the engine's state is main thread only
             static bool Prefix(Message __0, bool __1)
             {
+                if (!UnityData.IsInMainThread) return true;
                 DispatchResearch.MessagePrefix(__0);   // research part: tags Research Whatever's messages
-                try { return DispatchMessages.Prefix(__0, __1); }
+                try { bool r = DispatchMessages.Prefix(__0, __1); Ok("Message.Prefix"); return r; }
                 catch (Exception e) { Fail("Message.Prefix", e); return true; }
             }
             static void Postfix()
             {
+                if (!UnityData.IsInMainThread) return;
                 DispatchResearch.MessagePostfix();
                 if (!DispatchEngine.Intercepting) return;
-                try { DispatchMessages.Postfix(); } catch (Exception e) { Fail("Message.Postfix", e); }
+                try { DispatchMessages.Postfix(); Ok("Message.Postfix"); } catch (Exception e) { Fail("Message.Postfix", e); }
             }
         }
 
@@ -282,16 +314,47 @@ namespace JBDispatch
             static void Postfix()
             {
                 if (!DispatchEngine.Observing) return;
-                try { DispatchSidecar.Write(); } catch (Exception e) { Fail("Sidecar.Write", e); }
+                WriteSidecar("Sidecar.Write");
             }
+        }
+
+        // A file that cannot be written (locked or synced Config folder, antivirus) is a warning and is retried on the next save; it never
+        // counts towards the error fence. Anything else is a real failure.
+        static void WriteSidecar(string site)
+        {
+            try { DispatchSidecar.Write(); Ok(site); }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+            {
+                Warn("The Dispatch file beside the save could not be written (" + e.GetType().Name + ": " + e.Message + "); trying again on the next save.");
+            }
+            catch (Exception e) { Fail(site, e); }
         }
 
         static class P_MainMenu
         {
             static void Prefix()
             {
-                if (!DispatchEngine.Observing || Current.Game == null) return;
-                try { DispatchSidecar.Write(); } catch (Exception e) { Fail("Sidecar.WriteOnQuit", e); }
+                var g = Current.Game;
+                if (g == null) return;
+                if (DispatchEngine.Observing) WriteSidecar("Sidecar.WriteOnQuit");
+                try { DispatchStore.Release(g); }
+                catch (Exception e) { Warn("Releasing the old game's state failed: " + e.Message); }
+            }
+        }
+
+        // Game.Dispose (quit to the menu, or loading another save from inside the game): write the file once more (a no-op when the
+        // quit already wrote and released it), then let go of the old game's letters, messages and pawns at once
+        static class P_GameDispose
+        {
+            static void Prefix(Game __instance)
+            {
+                if (DispatchEngine.Observing && __instance != null && __instance == Current.Game && Current.ProgramState == ProgramState.Playing)
+                    WriteSidecar("Sidecar.WriteOnQuit");
+            }
+            static void Postfix(Game __instance)
+            {
+                try { DispatchStore.Release(__instance); }
+                catch (Exception e) { Warn("Releasing the old game's state failed: " + e.Message); }
             }
         }
 
@@ -300,7 +363,7 @@ namespace JBDispatch
             static void Postfix()
             {
                 if (!DispatchEngine.Observing) return;
-                try { Rebuild(); } catch (Exception e) { Fail("Rebuild", e); }
+                try { Rebuild(); Ok("Rebuild"); } catch (Exception e) { Fail("Rebuild", e); }
             }
         }
     }

@@ -30,6 +30,11 @@ namespace JBDispatch
         /// the engine to pass-through (<see cref="IsEnabled"/> false), so the game keeps running like vanilla.
         /// </summary>
         void Fail(string site, Exception e);
+        /// <summary>
+        /// The site <paramref name="site"/> ran without an error after it had failed before: the host resets that site's count, so only
+        /// failures in a row pause the engine. The engine calls it only for sites that failed earlier (never on the hot path otherwise).
+        /// </summary>
+        void Ok(string site);
         /// <summary>The translation of a Keyed key, or null when the active language has none (the engine then uses its English text).</summary>
         string Translate(string key);
         /// <summary>Accent colour for the engine's UI.</summary>

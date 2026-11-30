@@ -21,9 +21,15 @@ namespace JBDispatch
         static readonly Dictionary<string, int> snoozes = new Dictionary<string, int>();          // category → until tick, -1 = this session
         static readonly Dictionary<string, float> attentionUntil = new Dictionary<string, float>(); // category → realtime
         static readonly Dictionary<string, float> mergePulseAt = new Dictionary<string, float>();   // category → realtime of the last bundle pulse
+        static readonly List<DispatchItem> toasting = new List<DispatchItem>();                     // letters with a running toast
         static int nextId = 1, nextSynthetic = 1;
         static bool internalRemoval;
         static int pruneFrame;
+        static int trimAgainAt;           // Trim found nothing to drop: do not rescan before the list grew this far
+        static int letterPassSettings = -1;
+        static bool letterPassPending;
+        static Game builtFor;             // the game whose state Rebuild made (the sidecar is only written for it)
+        static WeakReference released;    // the game Release let go of (no state is built for it again)
 
         /// <summary>Maximum items kept in memory (oldest read ones go first).</summary>
         public const int MaxItems = 1500;
@@ -46,16 +52,44 @@ namespace JBDispatch
         internal static void Clear()
         {
             items.Clear(); byLetter.Clear(); byMessageId.Clear(); bySynthetic.Clear(); snoozes.Clear(); attentionUntil.Clear(); mergePulseAt.Clear();
+            toasting.Clear();
             focusManual = false; focusAuto = false; focusNew = 0;
+            trimAgainAt = 0; letterPassPending = false;
             DispatchMessages.Reset();
             stateGame = Current.Game;
+            builtFor = null;
             Touch();
         }
 
         /// <summary>Is the state for the running game? (A loaded or new game replaces it.)</summary>
         internal static void EnsureGame()
         {
-            if (stateGame != Current.Game) Clear();
+            if (stateGame == Current.Game) return;
+            if (Current.Game != null && released != null && ReferenceEquals(released.Target, Current.Game)) return;   // a disposed game
+            Clear();
+            DispatchSidecar.Extra.Clear();   // another game: its research queue and flags must not leak into this one
+        }
+
+        /// <summary>Rebuild finished for the running game: from now on the sidecar may be written for it.</summary>
+        internal static void MarkBuilt() { stateGame = Current.Game; builtFor = Current.Game; }
+
+        /// <summary>The state was rebuilt for the running game (only then the sidecar file may be overwritten).</summary>
+        internal static bool BuiltForCurrentGame => Current.Game != null && builtFor == Current.Game && stateGame == Current.Game;
+
+        /// <summary>
+        /// The game <paramref name="game"/> ends (quit to the menu, another save loads): drop every item, letter, message and look target of
+        /// it and the caches that point into it, so the old colony is not kept alive while the next one loads.
+        /// </summary>
+        internal static void Release(Game game)
+        {
+            if (game != null && stateGame != null && stateGame != game) return;   // the state already belongs to another game
+            Clear();
+            stateGame = null; builtFor = null;
+            released = game == null ? null : new WeakReference(game);
+            DispatchSidecar.Extra.Clear();
+            DispatchClassifier.ResetCaches();
+            DispatchSounds.ResetCooldowns();
+            DispatchView.ReleaseCaches();
         }
 
         // ======================================================================================================== adding
@@ -123,23 +157,50 @@ namespace JBDispatch
         static void Add(DispatchItem it)
         {
             items.Add(it);
-            if (items.Count > MaxItems) Trim();
+            if (items.Count > MaxItems && items.Count >= trimAgainAt) Trim();
             Touch();
         }
 
+        /// <summary>
+        /// Keeps at most <see cref="MaxItems"/> (drops 100 at a time): first the oldest read or dismissed items, then, when the player never
+        /// reads, the oldest unread messages and synthetic items (they stay in the vanilla Archive / were one-liners). Letters in the stack
+        /// and toasting ones are never dropped. When nothing can go, the next scan waits until 100 more items arrived.
+        /// </summary>
         static void Trim()
         {
-            int drop = items.Count - MaxItems + 100;
-            for (int i = 0; i < items.Count && drop > 0; i++)
-            {
-                var it = items[i];
-                if (it.InStack || it.Toasting || (!it.Read && !it.Dismissed)) continue;
-                Forget(it); items.RemoveAt(i); i--; drop--;
-            }
+            int left = TrimTo(MaxItems - 100);
+            trimAgainAt = left > 0 ? items.Count + 100 : 0;
         }
+
+        /// <summary>Drops items until at most <paramref name="keep"/> are left (rules above); returns how many it could not drop.</summary>
+        static int TrimTo(int keep)
+        {
+            int drop = items.Count - keep;
+            bool removed = false;
+            for (int pass = 0; pass < 2 && drop > 0; pass++)
+            {
+                int w = 0;
+                for (int i = 0; i < items.Count; i++)
+                {
+                    var it = items[i];
+                    bool go = drop > 0 && !it.InStack && !it.Toasting && (pass == 0
+                        ? (it.Read || it.Dismissed)
+                        : it.Kind != DispatchItemKind.Letter && !it.pinnedSynthetic && !(it.Archivable != null && it.Pinned));
+                    if (go) { Forget(it); drop--; removed = true; continue; }
+                    items[w++] = it;
+                }
+                if (w < items.Count) items.RemoveRange(w, items.Count - w);
+            }
+            if (removed) Touch();
+            return Math.Max(0, drop);
+        }
+
+        /// <summary>Tests: trims to <paramref name="keep"/> items with the same rules; returns how many could not be dropped.</summary>
+        internal static int TrimForTests(int keep) => TrimTo(keep);
 
         static void Forget(DispatchItem it)
         {
+            toasting.Remove(it);
             if (it.Letter != null) byLetter.Remove(it.Letter);
             if ((it.Message != null || it.Kind == DispatchItemKind.Message) && byMessageId.TryGetValue(it.MessageId, out var m) && m == it) byMessageId.Remove(it.MessageId);
             if (it.SyntheticId != null) bySynthetic.Remove(it.SyntheticId);
@@ -214,32 +275,69 @@ namespace JBDispatch
         {
             it.Docked = false;
             it.ToastUntil = Clock + Math.Max(0.5f, seconds);
+            if (!toasting.Contains(it)) toasting.Add(it);
             Touch();
         }
 
-        /// <summary>Docks a letter into its tile: plain letters leave the stack (the Archive keeps them), others stay hidden.</summary>
+        /// <summary>
+        /// Docks a letter into its tile. The letter stays in the vanilla stack (hidden from drawing) while it is unread, so it can never be
+        /// culled from the Archive, survives a reload in the save itself, and is back in the vanilla column at once when Dispatch is switched
+        /// off, paused or removed. A plain letter leaves the stack when it is read (here for muted ones, else in <see cref="SetRead"/>).
+        /// </summary>
         internal static void Dock(DispatchItem it, bool attention)
         {
             if (it == null || it.Docked) return;
             it.Docked = true;
             it.ToastUntil = 0f;
-            if (it.Letter != null && it.Plain && it.InStack && Find.LetterStack.LettersListForReading.Contains(it.Letter))
-            {
-                internalRemoval = true;
-                try { Find.LetterStack.RemoveLetter(it.Letter); }
-                finally { internalRemoval = false; }
-                it.InStack = false;
-            }
+            toasting.Remove(it);
+            if (it.Read) LeaveStackIfRead(it);
             if (it.CountsOnBadge) NewUnread(it, attention);
             Touch();
         }
 
-        /// <summary>RemoveLetter postfix: a letter left the stack.</summary>
+        /// <summary>A docked plain letter the player has read (or a muted one) leaves the stack; the Archive keeps it like vanilla.</summary>
+        static void LeaveStackIfRead(DispatchItem it)
+        {
+            if (it.Letter == null || !it.Plain || !it.Docked || !it.Read || !it.InStack) return;
+            if (Find.LetterStack != null && Find.LetterStack.LettersListForReading.Contains(it.Letter))
+            {
+                internalRemoval = true;
+                try { Find.LetterStack.RemoveLetter(it.Letter); }
+                finally { internalRemoval = false; }
+            }
+            it.InStack = false;
+        }
+
+        /// <summary>
+        /// Marks an item read or unread (every UI path goes through here). A docked plain letter leaves the stack when read and comes back
+        /// into it (hidden) when marked unread again, so "unread" always means "still in the vanilla stack".
+        /// </summary>
+        internal static void SetRead(DispatchItem it, bool read)
+        {
+            if (it == null || it.Read == read) return;
+            it.Read = read;
+            if (read) LeaveStackIfRead(it);
+            else if (it.Letter != null && it.Plain && it.Docked && !it.InStack && !it.Dismissed && DispatchEngine.Observing)
+            {
+                var stack = Find.LetterStack?.LettersListForReading;
+                if (stack != null && it.Letter.CanShowInLetterStack)
+                {
+                    if (Find.Archive != null && !Find.Archive.Contains(it.Letter)) Find.Archive.Add(it.Letter);
+                    if (!stack.Contains(it.Letter)) stack.Add(it.Letter);
+                    it.InStack = true;
+                }
+            }
+            Touch();
+        }
+
+        /// <summary>RemoveLetter postfix: a letter left the stack (right click, a choice, a "dismiss all" mod, expiry): it is read.</summary>
         internal static void OnLetterRemoved(Letter let)
         {
             if (internalRemoval || let == null || !byLetter.TryGetValue(let, out var it)) return;
             it.InStack = false;
-            if (!it.Docked) { it.Read = true; it.Docked = true; it.ToastUntil = 0f; }
+            it.Read = true;
+            if (!it.Docked) { it.Docked = true; it.ToastUntil = 0f; }
+            toasting.Remove(it);
             Touch();
         }
 
@@ -305,35 +403,71 @@ namespace JBDispatch
             var tm = Find.TickManager;
             if (tm != null && !tm.Paused) Clock += Math.Min(RealTime.realDeltaTime, 0.25f);
             UpdateToasts();
+            if (letterPassPending || letterPassSettings != DispatchSettings.Changes) LetterPass();
             if (++pruneFrame >= 20) { pruneFrame = 0; Prune(); }
         }
 
         static void UpdateToasts()
         {
+            if (toasting.Count == 0) return;
             float c = Clock;
-            for (int i = items.Count - 1; i >= 0 && i >= items.Count - 60; i--)
+            for (int i = toasting.Count - 1; i >= 0; i--)
             {
-                var it = items[i];
-                if (!it.Docked && it.ToastUntil > 0f && it.ToastUntil <= c) Dock(it, true);
+                if (i >= toasting.Count) continue;
+                var it = toasting[i];
+                if (it.Docked || it.ToastUntil <= 0f) { toasting.RemoveAt(i); continue; }
+                if (it.ToastUntil <= c) Dock(it, true);
             }
         }
 
-        static void Prune()
+        /// <summary>Asks for one <see cref="LetterPass"/> on the next frame (after a rebuild).</summary>
+        internal static void RequestLetterPass() => letterPassPending = true;
+
+        /// <summary>
+        /// After a rebuild or a settings change (classic column off, a tier changed, a preset): letters follow their tier again. A quiet
+        /// letter left in the lane without a toast docks, a docked one that is now Important or louder comes back to the lane, and a read
+        /// plain letter still in the stack leaves it. Nothing happens in the classic column or while the engine only observes.
+        /// </summary>
+        static void LetterPass()
         {
+            letterPassPending = false;
+            letterPassSettings = DispatchSettings.Changes;
+            if (!DispatchEngine.Intercepting || DispatchSettings.Current.classicRail || byLetter.Count == 0) return;
             var stack = Find.LetterStack?.LettersListForReading;
             if (stack == null) return;
             bool changed = false;
+            foreach (var it in byLetter.Values.ToList())
+            {
+                if (!it.InStack || it.Dismissed) continue;
+                if (!it.Docked && !it.Toasting && it.Tier >= DispatchTier.Normal) { Dock(it, false); changed = true; }
+                else if (it.Docked && it.Tier <= DispatchTier.Important) { it.Docked = false; changed = true; }
+                if (it.Docked && it.Read && it.Plain) { LeaveStackIfRead(it); changed = true; }
+            }
+            if (changed) Touch();
+        }
+
+        static readonly HashSet<Letter> pruneSet = new HashSet<Letter>();
+        static void Prune()
+        {
+            var stack = Find.LetterStack?.LettersListForReading;
+            if (stack == null || byLetter.Count == 0) return;
+            bool changed = false;
+            pruneSet.Clear();
+            for (int i = 0; i < stack.Count; i++) pruneSet.Add(stack[i]);   // unread docked letters stay in the stack: no O(n²) Contains
             foreach (var kv in byLetter)
             {
                 var it = kv.Value;
                 if (!it.InStack) continue;
-                if (!stack.Contains(kv.Key))
+                if (!pruneSet.Contains(kv.Key))
                 {
+                    // gone without RemoveLetter (another mod edited the list): like a dismissal
                     it.InStack = false;
-                    if (!it.Docked) { it.Read = true; it.Docked = true; it.ToastUntil = 0f; }
+                    it.Read = true;
+                    if (!it.Docked) { it.Docked = true; it.ToastUntil = 0f; }
                     changed = true;
                 }
             }
+            pruneSet.Clear();
             if (changed) Touch();
         }
 
@@ -356,6 +490,9 @@ namespace JBDispatch
 
         /// <summary>All items (oldest first; do not modify).</summary>
         public static IReadOnlyList<DispatchItem> All => items;
+
+        /// <summary>Letters with a running toast (tests, diagnosis).</summary>
+        internal static int ToastingCount => toasting.Count;
 
         /// <summary>Unread items of a category (not muted, not dismissed; letters in the lane count too). null = all categories.</summary>
         public static int Unread(string category)
@@ -382,7 +519,7 @@ namespace JBDispatch
 
         // ======================================================================================================== sidecar support
         internal static void SetClockForTests(float add) { Clock += add; Touch(); }
-        internal static void MarkReadRaw(DispatchItem it, bool read) { if (it != null && it.Read != read) { it.Read = read; Touch(); } }
+        internal static void MarkReadRaw(DispatchItem it, bool read) => SetRead(it, read);
         internal static void AddRestored(DispatchItem it)
         {
             if (it == null) return;

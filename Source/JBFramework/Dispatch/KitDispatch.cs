@@ -80,7 +80,7 @@ namespace JBFramework
 
         /// <summary>
         /// The research queue (project defNames, next first): when the running project finishes, the next one starts on the following tick.
-        /// A copy; empty while Dispatch is off. The queue is stored beside the save (per world), never inside it.
+        /// A copy. It is kept while Dispatch is off (check <see cref="QueueActive"/> to know whether it drives research). The queue is stored beside the save (per game), never inside it.
         /// </summary>
         public static IReadOnlyList<string> Queue
         {

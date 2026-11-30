@@ -107,8 +107,9 @@ Pass-through or `classicRail`: the prefix returns true (vanilla column).
 ## 4. Behaviour notes (as built)
 
 - Letters: Critical/Important stay vanilla (lane tile, vanilla sound, vanilla pause unless the category rule `pause` is off). Normal:
-  toast `toastSeconds` of unpaused real time, then dock; Low: dock at once; Muted: dock, read, no badge. Docking removes plain letters
-  (exact `StandardLetter`, no quest, no active timeout) via `RemoveLetter` (Archive keeps them); others stay in the stack, hidden. Below
+  toast `toastSeconds` of unpaused real time, then dock; Low: dock at once; Muted: dock, read, no badge. Docked letters stay in the
+  stack, hidden, while unread (since the review fixes, see section 8); a plain letter (exact `StandardLetter`, no quest, no active timeout)
+  leaves the stack when it is read (Muted: at once), the Archive keeps it. Below
   Important the vanilla sound is replaced by the category ping (cooldown) and an automatic pause/forced slowdown is undone only when the
   game ran before. Rebuild never removes letters: a quiet letter still in the stack toasts again (≤ 5 s) and docks.
 - Floors: active timeout, a ChoiceLetter that is not a plain StandardLetter/DeathLetter (mods' custom choice letters included), ThreatBig,
@@ -171,3 +172,37 @@ All suites are `ExplicitOnly` (they never run with `test all`).
 - `package_dispatch.py` ships all `JBDispatch*.xml` Keyed files (EN+DE, key parity checked), every `JBDispatch*` sound def, all sounds and
   textures, and checks texture paths named in the engine. `release.py` picks `Source/JBFramework/JBFramework.csproj` for the framework,
   names the package `Upload/JBFramework` from a worktree and excludes a worktree's `.git` file.
+
+## 8. Engine fixes after the review (branch `dispatch/fix_engine`, 30.11.2026; REVIEW.json letters-*, messages-*, packaging-*)
+
+- **Docked letters stay in the stack while unread** (decision for letters-3 / packaging-3, instead of Archive pins + putting letters back):
+  an unread letter in the stack can never be culled from the Archive (`CanCullArchivedNow` is false), is saved by the game itself, and
+  is in the vanilla column at once when Dispatch is switched off, paused by the guard, or removed. Read docked plain letters leave the
+  stack (`DispatchStore.SetRead`; marked unread again they come back, hidden). Every read change goes through `SetRead`. A letter that
+  leaves the stack by any other way (right click, choice, "dismiss all" mods, expiry, a mod editing the list) is read.
+- **Letter pass** (`DispatchStore.LetterPass`, after a rebuild and after every settings change): quiet letters left in the lane dock,
+  docked ones that became Important or louder come back to the lane, read plain ones leave the stack. Not in the classic column.
+- **Classic letter column** (`classicRail`): no toast, no docking, no removal: every letter is a vanilla tile. A `LettersOnGUI` postfix
+  draws the Dispatch button above the vanilla column (`DispatchRail.DrawClassicButton`) and moves `lastTopYInt` above it; messages still
+  fold/badge because the button reaches the drawer.
+- **Sidecar per game**: `Config/JBDispatch/<worldKey>_<hash of GameFingerprint>.xml`, fingerprint = `gameStartAbsTick`, starting tile,
+  scenario name, also stored in the file (`game` attribute; another one = file ignored). Records carry `at` (arrival / starting tick) and
+  `def` (letters) or `h` (text hash, messages); a record whose letter or message differs is dropped (`LastStaleRecords`). When most
+  records of letters that exist here by ID describe other letters, the whole file is treated as another game's (`LastRestore`).
+  Letters in the stack are classified live (floors always live); a matching record adds read/docked/dismissed and, only when the live
+  classifier falls back, the category/source it had. Synthetic items newer than the loaded tick are skipped. `Write` runs only for a
+  game whose state was rebuilt (`DispatchStore.BuiltForCurrentGame`), never writes nothing over a file, and commits with `File.Replace`;
+  an unreadable file is kept as `.bad`. IO errors on write are a warning and are retried on the next save (not counted by the fence).
+- **Release**: `GenScene.GoToMainMenu` prefix (after the write) and a `Game.Dispose` prefix/postfix (write once more, then release)
+  drop items, caches, bursts, cooldowns and `Extra` of the ending game (`DispatchStore.Release`).
+- **Host fence**: `IDispatchHost.Ok(site)` (new member). The engine reports a success only for sites that failed before (one HashSet
+  check otherwise); `StandaloneHost` resets that site, `KitDispatchHost` calls `KitGuard.Ok` (now internal). So only failures in a row pause.
+- **Threads**: `ReceiveLetter`, `RemoveLetter` and `Messages.Message` patches pass through off the main thread.
+- **Messages**: repeats of the same text and target within 13 s are dropped for Fold/Badge/Mute (`RepeatsDropped`); the player's message
+  mode for a category wins over the Low-tier badge shortcut (focus still badges); tagged messages get their real source by the budgeted
+  walk; over the budget a message takes the source walked for the same def in the last second (`BudgetInferred`); the source cache now
+  stores stripped packageIds (before, a cache hit lost the mod in test slots or with `_steam` ids and fell to "events").
+- **Store**: toasts are tracked in their own list (any number of newer items); `Trim` drops unread messages/synthetic items too when the
+  player never reads, never unread letters in the stack, and does not rescan before 100 more items arrived.
+- Suite `fw.dispatch.state` (new, one game) covers all of this; `fw.dispatch.letters` and `fw.dispatch.sidecar` were adjusted.
+- `package_dispatch.py --build-gate` (release.py passes it) builds the gate; a gate DLL older than its sources is refused.

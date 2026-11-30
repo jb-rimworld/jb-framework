@@ -65,6 +65,13 @@ namespace JBDispatch
                 if (slowUntil != null && tm.slower != null && slowUntil(tm.slower) != state.SlowUntilBefore) slowUntil(tm.slower) = state.SlowUntilBefore;
             }
             if (c.Tier <= DispatchTier.Important) return;   // pinned lane, vanilla tile
+            if (DispatchSettings.Current.classicRail)
+            {
+                // classic letter column: every letter stays a visible vanilla tile (no toast, no docking); Dispatch keeps the sound and
+                // the pause quiet and records it, and its button above the column opens the drawer
+                if (c.Tier == DispatchTier.Normal && !DispatchStore.FocusActive && !DispatchStore.IsSnoozed(c.Category)) DispatchSounds.Ping(c.Category, c.Tier);
+                return;
+            }
             if (c.Tier == DispatchTier.Muted) it.Read = true;
             bool focus = DispatchStore.FocusActive;
             if (c.Tier == DispatchTier.Normal && !focus && !DispatchStore.IsSnoozed(c.Category))

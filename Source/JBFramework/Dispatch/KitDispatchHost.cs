@@ -42,6 +42,12 @@ namespace JBFramework
             k.Guard.Fail(Section, "Dispatch." + site, e);
         }
 
+        public void Ok(string site)
+        {
+            var k = Framework.Self;
+            if (k != null && site != null) k.Guard.Ok(Section, "Dispatch." + site);
+        }
+
         public string Translate(string key)
         {
             if (string.IsNullOrEmpty(key)) return null;

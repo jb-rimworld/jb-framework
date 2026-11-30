@@ -8,7 +8,7 @@ using Verse;
 namespace JBDispatch
 {
     /// <summary>
-    /// The host of the standalone mod "Dispatch": own log file Config/JBDispatch.log, own error fence (three failures at one site switch
+    /// The host of the standalone mod "Dispatch": own log file Config/JBDispatch.log, own error fence (three failures in a row at one site switch
     /// the engine to pass-through for the session and tell the player once), the vanilla Mod settings window.
     /// </summary>
     public sealed class StandaloneHost : IDispatchHost
@@ -70,6 +70,12 @@ namespace JBDispatch
                 }
                 catch { }
             }
+        }
+
+        /// <inheritdoc />
+        public void Ok(string site)
+        {
+            if (site != null && failures.Count != 0) failures.Remove(site);
         }
 
         /// <inheritdoc />

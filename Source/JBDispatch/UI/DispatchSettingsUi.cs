@@ -400,7 +400,7 @@ namespace JBDispatch
         {
             y = DispatchStyle.Heading(0f, y, w, DispatchText.T("JBD.UI.SecRail", "Rail and drawer"));
             float cw = Mathf.Min(w, 680f);
-            y = Check(y, cw, DispatchText.T("JBD.Set.ClassicRail", "Classic letter column (no rail; Dispatch still sorts and folds)"), ref s.classicRail, null);
+            y = Check(y, cw, DispatchText.T("JBD.Set.ClassicRail", "Classic letter column (every letter stays a vanilla tile; the Dispatch button above it opens the drawer)"), ref s.classicRail, null);
             y = Slider(y, cw, DispatchText.T("JBD.Set.Toast", "Toast time of Normal letters: {0} s", Mathf.RoundToInt(s.toastSeconds)), ref s.toastSeconds, 3f, 60f, 1f);
             y = Slider(y, cw, DispatchText.T("JBD.Set.RailMax", "Rail height at most {0} of the screen", s.railMaxHeight.ToStringPercent()), ref s.railMaxHeight, 0.2f, 0.8f, 0.05f);
             y = Check(y, cw, DispatchText.T("JBD.UI.CloseOnJump", "Drawer closes when a jump goes to another map or the world"), ref s.drawerClosesOnJump, null);
