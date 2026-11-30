@@ -28,8 +28,10 @@ namespace JBDispatch
         static AccessTools.FieldRef<LetterStack, float> lastTopY;
         static readonly List<(Letter letter, float y)> drawn = new List<(Letter, float)>();
         static readonly List<Letter> bundled = new List<Letter>();
-        /// <summary>Milliseconds of the last full rail draw (Stopwatch), for the perf suite.</summary>
+        /// <summary>Milliseconds of the last rail draw call of any event (Stopwatch).</summary>
         public static double LastDrawMs { get; private set; }
+        /// <summary>Milliseconds of the last Repaint pass (the expensive one), for the perf suite.</summary>
+        public static double LastRepaintMs { get; private set; }
         /// <summary>Top y of the rail after the last draw.</summary>
         public static float LastTop { get; private set; }
         /// <summary>Category pills drawn in the last draw ("+N more" not counted).</summary>
@@ -154,6 +156,7 @@ namespace JBDispatch
                 foreach (var d in drawn) d.letter.CheckForMouseOverTextAt(d.y);
             sw.Stop();
             LastDrawMs = sw.Elapsed.TotalMilliseconds;
+            if (ev.type == EventType.Repaint) LastRepaintMs = LastDrawMs;
             return true;
         }
 

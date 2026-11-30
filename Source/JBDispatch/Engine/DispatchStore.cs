@@ -138,7 +138,7 @@ namespace JBDispatch
         static void Forget(DispatchItem it)
         {
             if (it.Letter != null) byLetter.Remove(it.Letter);
-            if (it.MessageId != 0 && byMessageId.TryGetValue(it.MessageId, out var m) && m == it) byMessageId.Remove(it.MessageId);
+            if ((it.Message != null || it.Kind == DispatchItemKind.Message) && byMessageId.TryGetValue(it.MessageId, out var m) && m == it) byMessageId.Remove(it.MessageId);
             if (it.SyntheticId != null) bySynthetic.Remove(it.SyntheticId);
         }
 
@@ -368,7 +368,7 @@ namespace JBDispatch
             if (it == null) return;
             it.Id = nextId++;
             if (it.Letter != null) { if (byLetter.ContainsKey(it.Letter)) return; byLetter[it.Letter] = it; }
-            if (it.MessageId != 0) byMessageId[it.MessageId] = it;
+            if (it.Message != null || it.Kind == DispatchItemKind.Message) byMessageId[it.MessageId] = it;   // message ids start at 0
             if (it.SyntheticId != null) bySynthetic[it.SyntheticId] = it;
             items.Add(it);
         }

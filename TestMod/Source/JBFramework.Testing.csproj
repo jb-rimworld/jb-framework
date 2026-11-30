@@ -21,6 +21,8 @@
   </PropertyGroup>
   <ItemGroup>
     <Reference Include="$(JBFrameworkAssemblyName)"><HintPath>$(_JBFrameworkDll)</HintPath><Private>False</Private></Reference>
+    <!-- the Dispatch engine (built with the framework; suites fw.dispatch.* use its public view model and test seams) -->
+    <Reference Include="JBDispatch"><HintPath>$(JBFrameworkRoot)$(RimVersion)/Assemblies/JBDispatch.dll</HintPath><Private>False</Private></Reference>
   </ItemGroup>
   <Target Name="JBTestingGuard" BeforeTargets="CoreCompile;BeforeBuild">
     <Error Condition="'$(RimVersion)' != '1.7'" Text="JBFramework.Testing is RimWorld 1.7 only (the test runs need the game)." />
