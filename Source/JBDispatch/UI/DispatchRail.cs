@@ -59,6 +59,13 @@ namespace JBDispatch
         public static long LastTrayAllocBytes { get; private set; } = -1;
         /// <summary>Frame of the last rail draw.</summary>
         public static int LastFrame { get; private set; } = -1;
+        /// <summary>
+        /// The pinned lane in the last draw (screen coordinates): its letter tiles plus vanilla's text labels left of them, or an empty rect
+        /// when the lane is empty. The drawer never overlaps it.
+        /// </summary>
+        public static Rect LastLaneRect { get; private set; }
+        /// <summary>The area the rail swallows clicks in (tray, divider, gaps and the button; screen coordinates) in the last draw.</summary>
+        public static Rect LastAbsorbRect { get; private set; }
 
         // ============================================================================================================ cache
         sealed class Pill
@@ -77,6 +84,8 @@ namespace JBDispatch
         static string buttonTip = "";
         static string moreLabel = ""; static int moreFor = -1;
         static int totalUnread;
+        /// <summary>The number on the Dispatch button: every unread item, docked or still in the pinned lane (the drawer's "Unread" count).</summary>
+        public static int ButtonTotal { get { EnsureCache(); return totalUnread; } }
         static Rect moreRect, trayRect;
 
         static void EnsureCache()
@@ -108,8 +117,18 @@ namespace JBDispatch
                 if (t.Unread > 0 && p.Best < bestAll) bestAll = p.Best;
             }
             Text.Font = of;
+            // the button counts what the drawer's "Unread" counts: docked items plus unread letters still in the pinned lane
+            int docked = totalUnread, unreadAll = 0;
+            foreach (var it in DispatchView.Items(null))
+                if (!it.Read)
+                {
+                    unreadAll++;
+                    if (it.Tier < bestAll) bestAll = it.Tier;
+                }
+            totalUnread = Math.Max(docked, unreadAll);
             if (bestAll == DispatchTier.Muted) bestAll = DispatchTier.Normal;
             buttonTip = DispatchText.T("JBD.UI.ButtonTip", "Dispatch: {0} unread.\n\nClick: open the drawer.\nRight click: mark everything read.", totalUnread)
+                + (totalUnread > docked ? "\n" + DispatchText.T("JBD.UI.ButtonLaneTip", "{0} of them wait in the letter column below.", totalUnread - docked) : "")
                 + (DispatchView.Focus ? "\n\n" + DispatchText.T("JBD.UI.FocusOnTip", "Focus mode is on: only Critical and Important get through.") : "");
         }
 
@@ -176,6 +195,7 @@ namespace JBDispatch
             }
             LastLetters = Mathf.Min(showLetters, lane.Count);
             float railBottom = y;
+            LastLaneRect = drawn.Count == 0 ? default : LaneRect(drawn[drawn.Count - 1].y, baseY);
 
             // 2. divider, 3. tray
 #if RW17
@@ -233,6 +253,10 @@ namespace JBDispatch
             float left = Mathf.Min(br.x, trayRect.width > 0f ? trayRect.x : br.x);
             LastRailRect = new Rect(left, y, UI.screenWidth - left, Mathf.Max(0f, railBottom - y));
             LastRailLeft = left;
+            // the tray looks solid: its padding, the gaps between pills, the divider band and the strip up to the button take the click
+            // (pills, "+N more" and the button used theirs already), so a right click there never orders the selected pawns around
+            LastAbsorbRect = new Rect(left, br.y, UI.screenWidth - RightMargin + TrayPad - left, Mathf.Max(0f, railBottom - br.y));
+            if (ev.type == EventType.MouseDown) GenUI.AbsorbClicksInRect(LastAbsorbRect);
 
             // hover card (an immediate window, so its rows take clicks)
             HoverCardUpdate(now);
@@ -268,7 +292,104 @@ namespace JBDispatch
             LastRailLeft = br.x;
             LastRailRect = br;
             LastPills = 0; LastLetters = stack.LettersListForReading.Count;
+            LastLaneRect = LastLetters == 0 ? default : ClassicColumnRect(stack, br.yMax + 6f, baseY);   // the drawer keeps clear of vanilla's column too
+            LastAbsorbRect = default;
             LastFrame = Time.frameCount;
+        }
+
+        static int classicLabelCount = -1, classicLabelFrame = -1000; static float classicLabelW, classicLabelScreen;
+
+        /// <summary>The vanilla column in classic mode, widened to its widest label; measured only when the column or the screen changed, or once a second.</summary>
+        static Rect ClassicColumnRect(LetterStack stack, float topY, float baseY)
+        {
+            var letters = stack.LettersListForReading;
+            if (classicLabelCount != letters.Count || classicLabelScreen != UI.screenWidth || Time.frameCount - classicLabelFrame > 60)
+            {
+                classicLabelCount = letters.Count; classicLabelScreen = UI.screenWidth; classicLabelFrame = Time.frameCount;
+                if (postLabel == null)
+                {
+                    try { postLabel = AccessTools.MethodDelegate<Func<Letter, string>>(AccessTools.Method(typeof(Letter), "PostProcessedLabel"), null, true); }
+                    catch { postLabel = l => l.Label; }
+                }
+                float widest = 0f;
+                var of = Text.Font; Text.Font = GameFont.Small;
+                try
+                {
+                    for (int i = 0; i < letters.Count; i++)
+                    {
+                        string t; try { t = postLabel(letters[i]); } catch { t = letters[i]?.Label; }
+                        if (!string.IsNullOrEmpty(t)) widest = Mathf.Max(widest, Text.CalcSize(t).x);
+                    }
+                }
+                finally { Text.Font = of; }
+                classicLabelW = widest;
+            }
+            float tileX = UI.screenWidth - 38f - RightMargin;
+            float labelRight = Mathf.Min(tileX + 19f + classicLabelW / 2f, UI.screenWidth - 2f);
+            float left = Mathf.Min(tileX, labelRight - classicLabelW - 7f);
+            return new Rect(left, topY, UI.screenWidth - left, Mathf.Max(0f, baseY - topY));
+        }
+
+        // ------------------------------------------------------------------------------------------------------------ lane geometry
+        static Func<Letter, string> postLabel;
+        static int laneLabelVersion = int.MinValue, laneLabelCount = -1, laneLabelFrame = -1000; static float laneLabelW, laneLabelScreen;
+
+        /// <summary>
+        /// The lane's rect from its top tile down to <paramref name="baseY"/>, widened left to vanilla's widest text label
+        /// (Letter.DrawButtonAt: the label is centred on the tile and clamped to screenWidth - 2, on a grey band 12 px wider).
+        /// Label widths are measured only when the lane or the screen changed, or once a second (timeout counters), never per frame.
+        /// </summary>
+        static Rect LaneRect(float topY, float baseY)
+        {
+            float tileX = UI.screenWidth - 38f - RightMargin;
+            if (laneLabelVersion != DispatchView.Version || laneLabelCount != drawn.Count || laneLabelScreen != UI.screenWidth || Time.frameCount - laneLabelFrame > 60)
+            {
+                laneLabelVersion = DispatchView.Version; laneLabelCount = drawn.Count; laneLabelScreen = UI.screenWidth; laneLabelFrame = Time.frameCount;
+                if (postLabel == null)
+                {
+                    try { postLabel = AccessTools.MethodDelegate<Func<Letter, string>>(AccessTools.Method(typeof(Letter), "PostProcessedLabel"), null, true); }
+                    catch { postLabel = l => l.Label; }
+                }
+                float widest = 0f;
+                var of = Text.Font; Text.Font = GameFont.Small;
+                try
+                {
+                    for (int i = 0; i < drawn.Count; i++)
+                    {
+                        string t; try { t = postLabel(drawn[i].letter); } catch { t = drawn[i].letter?.Label; }
+                        if (!string.IsNullOrEmpty(t)) widest = Mathf.Max(widest, Text.CalcSize(t).x);
+                    }
+                }
+                finally { Text.Font = of; }
+                laneLabelW = widest;
+            }
+            float center = tileX + 19f;
+            float labelRight = Mathf.Min(center + laneLabelW / 2f, UI.screenWidth - 2f);
+            float left = Mathf.Min(tileX, labelRight - laneLabelW - 7f);
+            return new Rect(left, topY, UI.screenWidth - left, Mathf.Max(0f, baseY - topY));
+        }
+
+        // ------------------------------------------------------------------------------------------------------------ middle click
+        static string cycleCat; static int cycleIndex; static float cycleAt;
+        static readonly List<DispatchItem> cycleItems = new List<DispatchItem>();
+
+        /// <summary>Middle click on a pill: jumps the camera to the next target of the category's unread items (then of all its items).</summary>
+        public static void CycleCamera(string category)
+        {
+            float now = Time.realtimeSinceStartup;
+            if (category != cycleCat || now - cycleAt > 8f || cycleItems.Count == 0)
+            {
+                cycleCat = category; cycleIndex = 0; cycleItems.Clear();
+                var items = DispatchView.Items(category);
+                foreach (var it in items) if (!it.Read && it.Targets != null && it.Targets.IsValid) cycleItems.Add(it);
+                if (cycleItems.Count == 0) foreach (var it in items) if (it.Targets != null && it.Targets.IsValid) cycleItems.Add(it);
+            }
+            cycleAt = now;
+            if (cycleItems.Count == 0) { SoundDefOf.ClickReject.PlayOneShotOnCamera(); return; }
+            var target = cycleItems[cycleIndex % cycleItems.Count];
+            cycleIndex++;
+            if (target.Targets == null || !target.Targets.IsValid) { cycleItems.Clear(); return; }
+            DispatchView.Jump(target);
         }
 
         static void DrawToastBar(Rect tile, DispatchLaneEntry e, float toastSeconds)
@@ -328,6 +449,7 @@ namespace JBDispatch
                     else { DispatchView.MarkRead(t.Key); SoundDefOf.Click.PlayOneShotOnCamera(); }
                     ev.Use();
                 }
+                else if (ev.button == 2) { CycleCamera(t.Key); ev.Use(); }
             }
         }
 
@@ -406,16 +528,35 @@ namespace JBDispatch
             if (now - lastOver > CardGrace || DispatchDrawer.IsShown) { hoverCat = null; return; }
             if (now - hoverSince < CardDelay) return;
             var rows = CardRows(hoverCat);
-            float h = 40f + Mathf.Max(1, rows.Count) * CardRowH + 26f;
+            // fewer rows on a short screen, so the card fits above the pinned lane
+            float floor = LastLaneRect.height > 0f ? LastLaneRect.y - 8f : UI.screenHeight - 40f;
+            cardMaxRows = Mathf.Clamp(Mathf.FloorToInt((floor - 8f - 66f) / CardRowH), 1, 5);
+            float h = 40f + Mathf.Max(1, Mathf.Min(rows.Count, cardMaxRows)) * CardRowH + 26f;
             float w = 320f;
-            float x = Mathf.Min(hoverPill.x, trayRect.width > 0f ? trayRect.x : hoverPill.x) - 8f - w;
-            float y = Mathf.Clamp(hoverPill.yMax - h + 6f, 8f, UI.screenHeight - h - 40f);
+            float x = Mathf.Min(hoverPill.x, trayRect.width > 0f ? trayRect.x : hoverPill.x) - CardGap - w;
+            // the card's header row lines up with its pill (a caret in the gap points at the pill); clamped into the screen
+            float maxY = UI.screenHeight - h - 40f;
+            if (LastLaneRect.height > 0f) maxY = Mathf.Min(maxY, LastLaneRect.y - 8f - h);   // never over the pinned lane's labels
+            float y = Mathf.Clamp(hoverPill.center.y - CardHeaderH / 2f, 8f, Mathf.Max(8f, maxY));
             cardRect = new Rect(x, y, w, h);
             cardShownFrame = Time.frameCount;
+            DrawCaret(cardRect.xMax, Mathf.Clamp(hoverPill.center.y, cardRect.y + 10f, cardRect.yMax - 10f));
             Find.WindowStack.ImmediateWindow(CardId, cardRect, WindowLayer.GameUI, cardFunc, true, false, 0.9f);
         }
 
-        const float CardRowH = 38f;
+        const float CardRowH = 38f, CardHeaderH = 40f, CardGap = 8f;
+        static int cardMaxRows = 5;
+
+        /// <summary>A small caret in the gap between the card and its pill (three steps, no texture).</summary>
+        static void DrawCaret(float x, float cy)
+        {
+            var c = new Color(0.13f, 0.14f, 0.15f, 0.92f);
+            for (int i = 0; i < 3; i++)
+            {
+                float hh = 7f - i * 2.5f;
+                DispatchStyle.Box(new Rect(x + i * 2f, cy - hh, 2f, hh * 2f), c);
+            }
+        }
         static string cardRowsCat; static int cardRowsVersion = int.MinValue, cardRowsHour = -1;
         static readonly List<(DispatchItem item, string meta)> cardRows = new List<(DispatchItem, string)>();
         static string cardTitle = "", cardHint = "";
@@ -458,14 +599,16 @@ namespace JBDispatch
                 DispatchStyle.Label(new Rect(12f, y, r.width - 24f, CardRowH), DispatchText.T("JBD.Rail.Empty", "Nothing here. Enjoy it while it lasts."), DispatchStyle.TextDim, GameFont.Small, TextAnchor.MiddleLeft);
                 y += CardRowH;
             }
+            int shown = 0;
             foreach (var (it, meta) in rows)
             {
+                if (shown++ >= cardMaxRows) break;
                 var row = new Rect(4f, y, r.width - 8f, CardRowH);
                 bool over = Mouse.IsOver(row);
                 if (over) DispatchStyle.Rounded(row, DispatchStyle.RowHover, 4f);
                 if (!it.Read) DispatchStyle.Box(new Rect(row.x + 2f, row.y + 7f, 3f, row.height - 14f), DispatchStyle.TierColor(it.Tier));
-                DispatchStyle.Icon(new Rect(row.x + 10f, row.y + 9f, 20f, 20f), it.Icon, it.Read ? DispatchStyle.TextDim : Color.white);
-                float tx = row.x + 38f, tw = row.width - 44f;
+                // no icon per row: the header shows the category's icon once
+                float tx = row.x + 12f, tw = row.width - 18f;
                 string title = DispatchStyle.Fit(it.Label, tw, GameFont.Small);
                 if (it.Read) DispatchStyle.Label(new Rect(tx, row.y + 1f, tw, 22f), title, DispatchStyle.TextDim, GameFont.Small, TextAnchor.MiddleLeft);
                 else DispatchStyle.Strong(new Rect(tx, row.y + 1f, tw, 22f), title, Color.white, GameFont.Small, TextAnchor.MiddleLeft);
@@ -482,6 +625,8 @@ namespace JBDispatch
             }
             DispatchStyle.Box(new Rect(8f, y + 2f, r.width - 16f, 1f), DispatchStyle.Line);
             DispatchStyle.Label(new Rect(10f, y + 4f, r.width - 20f, 20f), cardHint, DispatchStyle.TextFaint, GameFont.Tiny, TextAnchor.MiddleLeft);
+            var hintR = new Rect(10f, y + 4f, r.width - 20f, 20f);
+            if (Mouse.IsOver(hintR)) TooltipHandler.TipRegion(hintR, DispatchText.T("JBD.UI.MiddleClickHint", "Middle click: cycle the camera through its news"));
         }
 
         // ============================================================================================================ menus

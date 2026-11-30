@@ -8,7 +8,7 @@
   <JBD.UI.ButtonTip>Dispatch: {0} unread.\n\nClick: open the drawer.\nRight click: mark everything read.</JBD.UI.ButtonTip>
   <JBD.UI.CardHint>Right click: mark read · Shift + right click: menu</JBD.UI.CardHint>
   <JBD.UI.CardTip>Click: details. Bell: how loud this kind is.</JBD.UI.CardTip>
-  <JBD.UI.CatHelp>Tier decides how loud a letter is; message mode decides what happens to the small messages top left. A ≥ means: never quieter than Important, because it can cost you a colonist.</JBD.UI.CatHelp>
+  <JBD.UI.CatHelp>Tier decides how loud a letter is; message mode decides what happens to the small messages top left. A lock means: never quieter than Important, because it can cost you a colonist.</JBD.UI.CatHelp>
   <JBD.UI.Categories>Categories</JBD.UI.Categories>
   <JBD.UI.ChipAll>All</JBD.UI.ChipAll>
   <JBD.UI.ChipImportant>Important</JBD.UI.ChipImportant>
@@ -23,7 +23,7 @@
   <JBD.UI.CompatAutoClose>Works. It keeps handling the research pop-up; Dispatch files its letter under Research.</JBD.UI.CompatAutoClose>
   <JBD.UI.CompatCAT>Works. Trader selection letters stay in the lane and are never dismissed for you.</JBD.UI.CompatCAT>
   <JBD.UI.CompatDismissAll>Works. It clears only the letters in the vanilla stack; "Mark all read" in Dispatch does the rest.</JBD.UI.CompatDismissAll>
-  <JBD.UI.CompatNone>None of the mods Dispatch knows about is active. Letters and messages of all other mods are sorted through the vanilla funnels anyway.</JBD.UI.CompatNone>
+  <JBD.UI.CompatNone>None of the mods Dispatch knows about are active. Letters and messages of all other mods are sorted through the vanilla funnels anyway.</JBD.UI.CompatNone>
   <JBD.UI.CompatRW>Works. Its "started research" messages are folded; Dispatch's auto-pick stays off.</JBD.UI.CompatRW>
   <JBD.UI.CompatRimling>Works. Its research queue is taken over once per world.</JBD.UI.CompatRimling>
   <JBD.UI.CompatVRP>Works. Raid letters keep their live labels and stay loud.</JBD.UI.CompatVRP>
@@ -107,4 +107,12 @@
   <JBD.UI.Undone>Undone.</JBD.UI.Undone>
   <JBD.UI.Unpin>Unpin</JBD.UI.Unpin>
   <JBD.UI.UnreadOnly>Unread only</JBD.UI.UnreadOnly>
+  <JBD.UI.ButtonLaneTip>{0} of them wait in the letter column below.</JBD.UI.ButtonLaneTip>
+  <JBD.UI.ClearCategoryTip>Showing only {0}. Click: show every category.</JBD.UI.ClearCategoryTip>
+  <JBD.UI.NofM>{0} of {1}</JBD.UI.NofM>
+  <JBD.UI.PingTip>Ping for this category: {0}. Click: switch; switching on plays it.</JBD.UI.PingTip>
+  <JBD.UI.On>on</JBD.UI.On>
+  <JBD.UI.Off>off</JBD.UI.Off>
+  <JBD.UI.LockTip>Locked minimum: cannot be set below Important.</JBD.UI.LockTip>
+  <JBD.UI.MiddleClickHint>Middle click: cycle the camera through its news</JBD.UI.MiddleClickHint>
 </LanguageData>

@@ -135,12 +135,18 @@ namespace JBFramework.Testing
                 t.Check(DispatchStore.All.Count(i => !i.Dismissed) >= 20, "20 items or more for the rail (" + DispatchStore.All.Count + ")");
                 t.Check(bundle != null && bundle.Count == 14, "the research bundle holds 14 entries (" + bundle?.Count + ")");
 
-                foreach (int height in new[] { 1080, 720 })
+                t.Check(DispatchUi.CommonPrefix(bundle?.Children) == "Research finished: " && DispatchUi.ChildLabel(bundle.Children[0], "Research finished: ") == "Electricity",
+                    "a bundle's rows drop the shared prefix (\"" + DispatchUi.CommonPrefix(bundle?.Children) + "\")");
+                t.Check(!DispatchUi.ChildTimesDiffer(bundle), "the bundle's rows hide their time when it equals the header's");
+
+                // 1080 and 720 virtual screens (720 = UI scale 1.5 on the 1080 test screen); 600 = a small 1067x600 virtual screen (UI scale 1.8; geometry only)
+                foreach (int height in new[] { 1080, 720, 600 })
                 {
                     using (KitUiTest.AtScreenHeight(height))
                     {
                         foreach (var y in KitUiTest.Frames(4)) yield return y;
-                        string tag = (height == 720 ? "1280x720" : "1920x1080");
+                        bool small = height < 720;
+                        string tag = height == 720 ? "1280x720" : height == 1080 ? "1920x1080" : "1067x600";
                         t.Note(tag + ": virtual screen " + UI.screenWidth + "x" + UI.screenHeight + ", UI scale " + Prefs.UIScale.ToString("0.##"));
                         calib.Clear();
                         foreach (var y in KitUiInput.Calibrate(calib)) yield return y;
@@ -152,8 +158,12 @@ namespace JBFramework.Testing
 
                         // ---- rail
                         t.Check(DispatchRail.LastFrame >= Time.frameCount - 3, tag + ": the rail draws");
-                        t.Check(DispatchRail.LastLetters == 3, tag + ": pinned lane shows the 3 letters (" + DispatchRail.LastLetters + ")");
-                        t.Check(DispatchRail.LastPills == 6, tag + ": the tray shows all 6 category pills (" + DispatchRail.LastPills + ")");
+                        if (!small)
+                        {
+                            t.Check(DispatchRail.LastLetters == 3, tag + ": pinned lane shows the 3 letters (" + DispatchRail.LastLetters + ")");
+                            t.Check(DispatchRail.LastPills == 6, tag + ": the tray shows all 6 category pills (" + DispatchRail.LastPills + ")");
+                        }
+                        else t.Note(tag + ": lane " + DispatchRail.LastLetters + " letters, " + DispatchRail.LastPills + " pills");
                         var pillRects = DispatchView.Tiles().Select(x => DispatchRail.PillRect(x.Key)).ToList();
                         float laneTop = DispatchRail.LastRailRect.yMax;
                         t.Check(pillRects.All(r => Inside(r) && r.yMax <= laneTop + 0.5f && r.yMax <= DispatchRail.LastBaseY), tag + ": pills inside the screen, above the pinned lane and the time controls");
@@ -171,6 +181,10 @@ namespace JBFramework.Testing
                         t.Check(allocMax == 0, $"{tag}: the tray and button allocate nothing per frame ({allocMax} bytes)");
                         t.Shot("dispatch_ui_rail_" + tag);
                         foreach (var y in KitUiTest.Frames(2)) yield return y;
+                        var ab = DispatchRail.LastAbsorbRect;
+                        t.Check(pillRects.Where(r => r.width > 0f).All(r => ab.Contains(new Vector2(r.x - 2f, r.center.y)) && ab.Contains(new Vector2(r.center.x, r.yMax + 2f))) && ab.Contains(DispatchRail.ButtonRect.center),
+                            tag + ": tray padding, pill gaps and the button lie in the click-absorbing rect " + KitUiTest.R(ab));
+                        t.Check(DispatchRail.LastLaneRect.height <= 0f || DispatchRail.LastLaneRect.y >= ab.yMax - 0.5f, tag + ": the absorbing rect ends above the pinned lane (letters keep their clicks)");
 
                         // ---- attention phase (new item): glow + bounce, then calm
                         if (height == 1080)
@@ -194,6 +208,7 @@ namespace JBFramework.Testing
                             t.Check(shown && DispatchRail.HoverCategory == "hospitality", tag + ": hovering a pill opens its card");
                             var cr = DispatchRail.HoverCardRect;
                             t.Check(Inside(cr) && cr.xMax <= DispatchRail.LastRailLeft + 0.5f, tag + ": the card " + KitUiTest.R(cr) + " lies inside the screen, left of the rail");
+                            t.Check(!cr.Overlaps(DispatchRail.LastLaneRect), tag + ": the card keeps clear of the pinned lane and its labels");
                             foreach (var y in KitUiTest.Frames(3)) yield return y;
                             t.Shot("dispatch_ui_hover_" + tag);
                             foreach (var y in KitUiTest.Frames(2)) yield return y;
@@ -204,6 +219,17 @@ namespace JBFramework.Testing
                             KitUiInput.MoveTo(away);
                             foreach (var y in Wait(0.6f)) yield return y;
                             t.Check(!DispatchRail.HoverCardOpen, tag + ": the card closes when the mouse leaves");
+
+                            // a real left click into the tray's padding next to a pill falls through to nothing: the selection stays
+                            var pawn = Find.CurrentMap?.mapPawns.FreeColonists.FirstOrDefault();
+                            if (pawn != null)
+                            {
+                                Find.Selector.ClearSelection(); Find.Selector.Select(pawn, false, false);
+                                var gp = DispatchRail.PillRect("bank");
+                                foreach (var y in KitUiInput.Click(new Vector2(gp.x - 2f, gp.center.y))) yield return y;
+                                t.Check(Find.Selector.IsSelected(pawn) && !DispatchDrawer.IsShown, tag + ": a click into the tray padding does not reach the map (the colonist stays selected)");
+                                Find.Selector.ClearSelection();
+                            }
 
                             // a real click on a pill opens the drawer on that category, a second click closes it
                             foreach (var y in KitUiInput.Click(DispatchRail.PillRect("bank").center)) yield return y;
@@ -224,15 +250,54 @@ namespace JBFramework.Testing
                         var wr = d.windowRect;
                         t.Check(Inside(wr) && wr.xMax <= DispatchRail.LastRailLeft + 0.5f && wr.yMax <= DispatchRail.LastBaseY + 0.5f,
                             tag + ": drawer " + KitUiTest.R(wr) + " docks left of the rail (left edge " + DispatchRail.LastRailLeft.ToString("0") + ") and above the time controls (" + DispatchRail.LastBaseY.ToString("0") + ")");
-                        t.Check(Math.Abs(wr.width - Mathf.Min(DispatchDrawer.Width, UI.screenWidth * 0.42f)) < 1f, tag + ": drawer about 360 px wide (" + wr.width.ToString("0") + ")");
+                        if (!small) t.Check(Math.Abs(wr.width - Mathf.Min(DispatchDrawer.Width, UI.screenWidth * 0.42f)) < 1f, tag + ": drawer about 360 px wide (" + wr.width.ToString("0") + ")");
+                        var lane = DispatchRail.LastLaneRect;
+                        t.Check(lane.height > 0f && !wr.Overlaps(lane) && (wr.yMax <= lane.y - DispatchDrawer.LaneGap + 0.5f || wr.xMax <= lane.x - 9.5f),
+                            tag + ": the drawer " + KitUiTest.R(wr) + " keeps clear of the pinned lane and its labels " + KitUiTest.R(lane));
+                        float alertsH = Find.Alerts?.AlertsHeight ?? 0f;
+                        var alertCol = new Rect(UI.screenWidth - Alert.Width, DispatchRail.LastTop - alertsH, Alert.Width, alertsH);
+                        if (alertsH > 0f) t.Check(!wr.Overlaps(alertCol), tag + ": the drawer keeps clear of the alerts column " + KitUiTest.R(alertCol));
+                        else t.Note(tag + ": no alerts showing; the drawer's right edge " + wr.xMax.ToString("0") + " vs alerts column at " + (UI.screenWidth - Alert.Width).ToString("0"));
+                        t.Check(DispatchRail.ButtonTotal == d.UnreadCount, tag + ": the Dispatch button (" + DispatchRail.ButtonTotal + ") and the drawer's Unread chip (" + d.UnreadCount + ") agree");
                         t.Check(DispatchDrawer.LastCards >= 10, tag + ": drawer lists the items (" + DispatchDrawer.LastCards + " cards)");
                         t.Check(!d.forcePause && !d.absorbInputAroundWindow, tag + ": the drawer neither pauses nor blocks the map");
                         t.Shot("dispatch_ui_drawer_" + tag);
                         foreach (var y in KitUiTest.Frames(2)) yield return y;
+                        if (input && height == 1080)
+                        {
+                            // the search field takes the keyboard: no pause toggle or speed change while typing, Escape leaves the field first
+                            d.FocusSearch();
+                            foreach (var y in KitUiTest.Frames(3)) yield return y;
+                            t.Check(d.SearchFocused && Find.WindowStack.AnySearchWidgetFocused, "the drawer's search is a vanilla quick search (Find.WindowStack.AnySearchWidgetFocused)");
+                            bool paused = Find.TickManager.Paused; var speed = Find.TickManager.CurTimeSpeed;
+                            foreach (var key in new[] { "Space", "Digit3", "KeyR" })
+                            {
+                                bool down = false;
+                                try { KitUiInput.KeyDown(key); down = true; } catch (Exception e) { t.Note("key " + key + " not injectable: " + (e.InnerException ?? e).Message); }
+                                if (!down) continue;
+                                foreach (var y in KitUiTest.Frames(2)) yield return y;
+                                try { KitUiInput.KeyUp(key); } catch { }
+                                foreach (var y in KitUiTest.Frames(3)) yield return y;
+                            }
+                            t.Check(Find.TickManager.Paused == paused && Find.TickManager.CurTimeSpeed == speed, "typing space and 3 into the search neither unpauses nor changes the speed (" + Find.TickManager.CurTimeSpeed + ")");
+                            t.Note("search text after the keys: \"" + d.Search + "\"");
+                            foreach (var y in KitUiInput.Press("Escape")) yield return y;
+                            t.Check(!d.SearchFocused && DispatchDrawer.IsShown, "the first Escape only leaves the search field");
+                            d.Search = "";
+                            foreach (var y in KitUiInput.Press("Escape")) yield return y;
+                            t.Check(!DispatchDrawer.IsShown, "the second Escape closes the drawer");
+                            Find.TickManager.CurTimeSpeed = TimeSpeed.Paused;
+                            d = DispatchDrawer.Open(null);
+                            d.SetExpanded(bundle, true);
+                            foreach (var y in KitUiTest.Frames(3)) yield return y;
+                        }
                         if (height == 1080)
                         {
                             // the bell with its undo toast, on a filtered drawer
                             d.Filter = "hospitality";
+                            foreach (var y in KitUiTest.Frames(3)) yield return y;
+                            t.Check(d.Category == "hospitality" && d.Status == DispatchDrawer.All, "a pill filter shows as one category chip in the header");
+                            t.Shot("dispatch_ui_drawer_category_" + tag);
                             var target = DispatchView.Items("hospitality").FirstOrDefault(i => i.Floor > DispatchTier.Important);
                             var before = target?.Tier;
                             DispatchUi.Bell(target);
@@ -248,6 +313,7 @@ namespace JBFramework.Testing
                         }
                         d.Close(false);
                         foreach (var y in KitUiTest.Frames(2)) yield return y;
+                        if (small) continue;
 
                         // ---- history window
                         var h = DispatchHistoryWindow.Open(null);
@@ -256,6 +322,8 @@ namespace JBFramework.Testing
                         var hr = h.windowRect;
                         t.Check(Inside(hr), tag + ": history window " + KitUiTest.R(hr) + " inside the screen");
                         t.Check(h.resizeable && !h.forcePause, tag + ": history is resizable and does not pause");
+                        t.Check(h.CommonSearchWidget != null, tag + ": the history's search is a vanilla quick search too");
+                        t.Check(!h.doCloseX && h.LastFilters.xMax <= hr.width && h.LastFilters.y >= 0f, tag + ": the close button sits inside the header row " + KitUiTest.R(h.LastFilters));
                         t.Check(h.LastSide.xMax <= h.LastList.x + 0.5f && h.LastList.xMax <= h.LastDetail.x + 0.5f && h.LastDetail.xMax <= hr.width, tag + ": three panes side by side " + KitUiTest.R(h.LastSide) + " " + KitUiTest.R(h.LastList) + " " + KitUiTest.R(h.LastDetail));
                         t.Shot("dispatch_ui_history_" + tag);
                         foreach (var y in KitUiTest.Frames(2)) yield return y;
@@ -296,7 +364,7 @@ namespace JBFramework.Testing
                         t.Check(DispatchSettings.Current.kinds.Count >= 2, tag + ": the page lists the rules for single kinds (" + DispatchSettings.Current.kinds.Count + ")");
                         t.Shot("dispatch_ui_settings_rules_" + tag);
                         foreach (var y in KitUiTest.Frames(2)) yield return y;
-                        DispatchSettingsUi.ScrollTo(DispatchSettingsUi.SectionY("research") - 10f);
+                        DispatchSettingsUi.ScrollTo(DispatchSettingsUi.SectionY("sound") + 40f);   // the last sound options and the research section: every checkbox in one column
                         foreach (var y in KitUiTest.Frames(3)) yield return y;
                         t.Check(DispatchSettingsUi.SectionY("research") > DispatchSettingsUi.SectionY("sound") && DispatchSettingsUi.SectionY("compat") > DispatchSettingsUi.SectionY("research"),
                             tag + ": the research section is registered between sounds and compatibility (y " + DispatchSettingsUi.SectionY("research").ToString("0") + ")");

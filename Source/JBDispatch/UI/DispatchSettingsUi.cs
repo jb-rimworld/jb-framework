@@ -55,6 +55,7 @@ namespace JBDispatch
         {
             var s = DispatchSettings.Current;
             DispatchSettings.Update();   // debounced write also in the main menu (no game update runs there)
+            rect.height -= BottomGap;   // a row cut at the very bottom edge looked jammed against the Close button
             bool needBar = viewH > rect.height;
             var view = new Rect(0f, 0f, rect.width - (needBar ? 16f : 0f), Mathf.Max(viewH, rect.height));
             LastWidth = view.width;
@@ -83,13 +84,22 @@ namespace JBDispatch
                 viewH = y + 16f;
                 Widgets.EndScrollView();
             }
+            if (viewH > rect.height && scroll.y < viewH - rect.height - 2f && Event.current.type == EventType.Repaint)
+            {
+                // more below: a soft fade on the last few pixels instead of a hard cut through a row
+                for (int i = 0; i < 6; i++) DispatchStyle.Box(new Rect(rect.x, rect.yMax - 12f + i * 2f, rect.width - 16f, 2f), new Color(0.08f, 0.08f, 0.09f, 0.10f + i * 0.13f));
+            }
         }
+
+        /// <summary>Space the page leaves free below its scroll view.</summary>
+        public const float BottomGap = 10f;
 
         static float Extra(Section sec, float y, float w)
         {
             sectionY[sec.Id] = y;
             y = DispatchStyle.Heading(0f, y, w, DispatchText.T(sec.TitleKey ?? "", sec.TitleEn ?? sec.Id));
-            try { y = sec.Draw(0f, y, w); }
+            // the same column as the built-in options, so every checkbox of the page lines up
+            try { y = sec.Draw(0f, y, Mathf.Min(w, OptionsWidth)); }
             catch (Exception e) { DispatchEngine.Fail("Settings." + sec.Id, e); y += 24f; }
             return y + 4f;
         }
@@ -168,7 +178,7 @@ namespace JBDispatch
         static float Categories(float y, float w, DispatchSettings s)
         {
             y = DispatchStyle.Heading(0f, y, w, DispatchText.T("JBD.Set.Categories", "Categories"));
-            y += DispatchStyle.Paragraph(0f, y, Mathf.Min(w, 760f), DispatchText.T("JBD.UI.CatHelp", "Tier decides how loud a letter is; message mode decides what happens to the small messages top left. A ≥ means: never quieter than Important, because it can cost you a colonist."), DispatchStyle.TextDim, GameFont.Small) + 6f;
+            y += DispatchStyle.Paragraph(0f, y, Mathf.Min(w, 760f), DispatchText.T("JBD.UI.CatHelp", "Tier decides how loud a letter is; message mode decides what happens to the small messages top left. A lock means: never quieter than Important, because it can cost you a colonist."), DispatchStyle.TextDim, GameFont.Small) + 6f;
             var c = Layout(w);
             // header
             float x = c.Icon + c.Name + 6f;
@@ -238,23 +248,39 @@ namespace JBDispatch
             if (DispatchStyle.Button(mr, DispatchText.Mode(mode) + (rule != null && rule.mode >= 0 ? "" : ""), GameFont.Small)) ModeMenu(s, cat);
             if (Mouse.IsOver(mr)) TooltipHandler.TipRegion(mr, ModeDesc(mode));
             x += c.Mode + 6f;
-            // ping + preview
+            // ping: one bell toggle (switching it on plays the ping)
             bool snd = rule?.sound ?? true;
-            bool before = snd;
-            Widgets.Checkbox(new Vector2(x + 2f, y + 3f), ref snd, 24f);
-            if (snd != before) { s.Rule(cat.Key).sound = snd; Changed(false); }
-            var pr = new Rect(x + 32f, y + 5f, 20f, 20f);
-            if (DispatchStyle.IconButton(pr, DispatchStyle.Bell, DispatchStyle.TextDim, DispatchText.T("JBD.UI.PreviewTip", "Play this category's ping")))
-                DispatchSounds.Play(cat.Sound, s.masterVolume);
+            if (BellToggle(new Rect(x + 2f, y + 3f, 24f, 24f), snd, DispatchText.T("JBD.UI.PingTip", "Ping for this category: {0}. Click: switch; switching on plays it.", snd ? DispatchText.T("JBD.UI.On", "on") : DispatchText.T("JBD.UI.Off", "off"))))
+            {
+                s.Rule(cat.Key).sound = !snd; Changed(false);
+                if (!snd) DispatchSounds.Play(cat.Sound, s.masterVolume);
+            }
             x += c.Ping + 6f;
-            // pause (only meaningful for loud tiers)
+            // pause: only loud tiers can pause; the others show a muted dash, not a dimmed tick that looks switched on
             bool canPause = tier <= DispatchTier.Important;
-            bool pb = pause;
-            Widgets.Checkbox(new Vector2(x + 2f, y + 3f), ref pause, 24f, !canPause);
-            if (pause != pb && canPause) { s.Rule(cat.Key).pause = pause; Changed(false); }
             var pz = new Rect(x, y, 30f, h);
+            if (canPause)
+            {
+                bool pb = pause;
+                Widgets.Checkbox(new Vector2(x + 2f, y + 3f), ref pause, 24f);
+                if (pause != pb) { s.Rule(cat.Key).pause = pause; Changed(false); }
+            }
+            else DispatchStyle.Box(new Rect(x + 8f, y + h / 2f - 1f, 12f, 2f), DispatchStyle.TextFaint);
             if (Mouse.IsOver(pz)) TooltipHandler.TipRegion(pz, canPause ? DispatchText.T("JBD.UI.PauseTip", "Let vanilla pause the game for these letters.") : DispatchText.T("JBD.UI.PauseNever", "Quieter tiers never pause."));
             return y + h;
+        }
+
+        /// <summary>The ping toggle: a bright bell when on, a dim bell with a stroke when off. Returns true on a click.</summary>
+        static bool BellToggle(Rect r, bool on, string tip)
+        {
+            bool over = Mouse.IsOver(r);
+            if (over) DispatchStyle.Rounded(r.ExpandedBy(1f), new Color(1f, 1f, 1f, 0.10f), 6f);
+            DispatchStyle.Icon(r.ContractedBy(3f), DispatchStyle.Bell, on ? Color.white : new Color(1f, 1f, 1f, 0.30f));
+            if (!on && Event.current.type == EventType.Repaint)
+                Widgets.DrawLine(new Vector2(r.x + 4f, r.yMax - 4f), new Vector2(r.xMax - 4f, r.y + 4f), DispatchStyle.Critical, 2f);
+            if (over) TooltipHandler.TipRegion(r, tip);
+            if (Widgets.ButtonInvisible(r)) { SoundDefOf.Click.PlayOneShotOnCamera(); return true; }
+            return false;
         }
 
         static bool TierButton(Rect r, DispatchTier t, bool locked, bool custom)
@@ -265,7 +291,14 @@ namespace JBDispatch
             DispatchStyle.Dot(new Rect(r.x + 8f, r.center.y - 5f, 10f, 10f), t);
             string label = DispatchText.Tier(t) + (custom ? " *" : "");
             DispatchStyle.Label(new Rect(r.x + 24f, r.y, r.width - 24f - (locked ? 18f : 4f), r.height), label, Color.white, GameFont.Small, TextAnchor.MiddleLeft);
-            if (locked) DispatchStyle.Label(new Rect(r.xMax - 18f, r.y, 16f, r.height), "≥", DispatchStyle.TextDim, GameFont.Small, TextAnchor.MiddleCenter);
+            if (locked)
+            {
+                var lr = new Rect(r.xMax - 18f, r.center.y - 7f, 14f, 14f);
+                var lt = DispatchStyle.Lock;
+                if (lt != null) DispatchStyle.Icon(lr, lt, new Color(1f, 1f, 1f, 0.85f));
+                else DispatchStyle.Label(new Rect(r.xMax - 18f, r.y, 16f, r.height), "≥", DispatchStyle.TextDim, GameFont.Small, TextAnchor.MiddleCenter);
+                if (Mouse.IsOver(lr.ExpandedBy(3f))) TooltipHandler.TipRegion(lr.ExpandedBy(3f), DispatchText.T("JBD.UI.LockTip", "Locked minimum: cannot be set below Important."));
+            }
             if (Widgets.ButtonInvisible(r)) { SoundDefOf.Click.PlayOneShotOnCamera(); return true; }
             return false;
         }
@@ -396,10 +429,13 @@ namespace JBDispatch
         }
 
         // ------------------------------------------------------------------------------------------------------------ options
+        /// <summary>Width of the option column (checkboxes and sliders of every section end here).</summary>
+        public const float OptionsWidth = 680f;
+
         static float RailOptions(float y, float w, DispatchSettings s)
         {
             y = DispatchStyle.Heading(0f, y, w, DispatchText.T("JBD.UI.SecRail", "Rail and drawer"));
-            float cw = Mathf.Min(w, 680f);
+            float cw = Mathf.Min(w, OptionsWidth);
             y = Check(y, cw, DispatchText.T("JBD.Set.ClassicRail", "Classic letter column (every letter stays a vanilla tile; the Dispatch button above it opens the drawer)"), ref s.classicRail, null);
             y = Slider(y, cw, DispatchText.T("JBD.Set.Toast", "Toast time of Normal letters: {0} s", Mathf.RoundToInt(s.toastSeconds)), ref s.toastSeconds, 3f, 60f, 1f);
             y = Slider(y, cw, DispatchText.T("JBD.Set.RailMax", "Rail height at most {0} of the screen", s.railMaxHeight.ToStringPercent()), ref s.railMaxHeight, 0.2f, 0.8f, 0.05f);
@@ -411,7 +447,7 @@ namespace JBDispatch
         static float FocusOptions(float y, float w, DispatchSettings s)
         {
             y = DispatchStyle.Heading(0f, y, w, DispatchText.T("JBD.UI.SecFocus", "Focus mode"));
-            float cw = Mathf.Min(w, 680f);
+            float cw = Mathf.Min(w, OptionsWidth);
             y += DispatchStyle.Paragraph(0f, y, cw, DispatchText.T("JBD.UI.FocusHelp", "While focus is on, Normal letters behave like Low and small messages only count. When it ends you get one calm summary."), DispatchStyle.TextDim, GameFont.Small) + 4f;
             y = Check(y, cw, DispatchText.T("JBD.Set.AutoFocus", "Focus mode switches itself on during a major threat"), ref s.autoFocus, null);
             if (Current.ProgramState == ProgramState.Playing)
@@ -427,7 +463,7 @@ namespace JBDispatch
         static float SoundOptions(float y, float w, DispatchSettings s)
         {
             y = DispatchStyle.Heading(0f, y, w, DispatchText.T("JBD.UI.SecSound", "Sounds"));
-            float cw = Mathf.Min(w, 680f);
+            float cw = Mathf.Min(w, OptionsWidth);
             y = Slider(y, cw, DispatchText.T("JBD.Set.Volume", "Ping volume: {0}", s.masterVolume.ToStringPercent()), ref s.masterVolume, 0f, 1f, 0.05f);
             y = Slider(y, cw, DispatchText.T("JBD.Set.Cooldown", "Ping cooldown per category: {0} s", Mathf.RoundToInt(s.soundCooldown)), ref s.soundCooldown, 0f, 60f, 1f);
             y = Check(y, cw, DispatchText.T("JBD.Set.Dnd", "Do not disturb (no pings below Important)"), ref s.doNotDisturb, null);
@@ -459,7 +495,7 @@ namespace JBDispatch
                 Add("arakos.callatrader.acat", "JBD.UI.CompatCAT", "Works. Trader selection letters stay in the lane and are never dismissed for you.");
             }
             if (compat.Count == 0)
-                return y + DispatchStyle.Paragraph(0f, y, Mathf.Min(w, 760f), DispatchText.T("JBD.UI.CompatNone", "None of the mods Dispatch knows about is active. Letters and messages of all other mods are sorted through the vanilla funnels anyway."), DispatchStyle.TextDim, GameFont.Small) + 6f;
+                return y + DispatchStyle.Paragraph(0f, y, Mathf.Min(w, 760f), DispatchText.T("JBD.UI.CompatNone", "None of the mods Dispatch knows about are active. Letters and messages of all other mods are sorted through the vanilla funnels anyway."), DispatchStyle.TextDim, GameFont.Small) + 6f;
             foreach (var (name, note) in compat)
             {
                 DispatchStyle.Icon(new Rect(0f, y + 3f, 18f, 18f), DispatchCategories.Get("mods")?.Icon, DispatchStyle.TextDim);

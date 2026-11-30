@@ -28,7 +28,7 @@ namespace JBDispatch
         /// <summary>Secondary text.</summary>
         public static readonly Color TextDim = new Color(0.68f, 0.69f, 0.72f);
         /// <summary>Tertiary text (hints, times).</summary>
-        public static readonly Color TextFaint = new Color(0.52f, 0.53f, 0.56f);
+        public static readonly Color TextFaint = new Color(0.60f, 0.61f, 0.65f);
         /// <summary>Thin separator lines.</summary>
         public static readonly Color Line = new Color(1f, 1f, 1f, 0.10f);
         /// <summary>Pill background on the map.</summary>
@@ -89,6 +89,16 @@ namespace JBDispatch
         internal static Texture2D Collapse => Ui("collapse");
         internal static Texture2D Focus => Ui("focus");
         internal static Texture2D Logo => Ui("dispatch");
+        static Texture2D lockTex; static bool lockTried;
+        /// <summary>Vanilla's small lock (UI/Overlays/Locked), or null.</summary>
+        internal static Texture2D Lock
+        {
+            get
+            {
+                if (!lockTried) { lockTried = true; try { lockTex = ContentFinder<Texture2D>.Get("UI/Overlays/Locked", false) ?? ContentFinder<Texture2D>.Get("UI/Overlays/LockedMonochrome", false); } catch { lockTex = null; } }
+                return lockTex;
+            }
+        }
 
         // ------------------------------------------------------------------------------------------------------------ shapes
         /// <summary>
