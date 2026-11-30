@@ -32,7 +32,9 @@ Steps (all checks run, then the first failing group stops before anything is cop
                is a warning "assumed vanilla").
   6 notes      CHANGELOG.md exists, top entry == version, change note = top entry.  --desc: Workshop/description.bbcode through desc_lint.py.
   7 copy       rsync --delete to <release-root>/Upload/<Mod> excluding Source Workshop tools obj bin .git *.csproj _frozen16 *.pre-kit *.pdb
-               .DS_Store .gitignore .gitattributes; the copy is verified (no excluded names, 1.6 hashes, DLL scan again).
+               .DS_Store .gitignore .gitattributes .github; the github-only block (<!-- github-only:start ... github-only:end -->) is cut from the
+               COPY of README.md (never the repo file); the copy is verified (no excluded names, 1.6 hashes, DLL scan again, and no shipped text
+               file with ko-fi.com/jbmods or a github-only marker: Ludeon EULA forbids donation ads inside mods; other donation hosts warn).
   8 job        <release-root>/Jobs/<date>-<mod>/job.json in WPub format (ids are numbers; description only with --desc; preview/images/visibility
                from Workshop/job_extra.json only with --gallery; title from it only with --title).
   9 wpub dry   _Tools/WPub/run_dryrun.sh <job> (exit 0 required; it needs one of the 3 shared test slots). The REAL upload command is only
@@ -49,7 +51,7 @@ WPUB = os.path.normpath(os.path.join(HERE, "..", "..", "_Tools", "WPub"))      #
 CONTENT = ["Defs", "Patches", "Languages", "Textures", "Sounds"]
 ROOT_FORBIDDEN = CONTENT + ["Assemblies", "Resources"]
 ROOT_ALLOWED = {"About", "Common", "Source", "Workshop", "tools", ".git", ".gitignore", ".gitattributes", "LoadFolders.xml", "CHANGELOG.md",
-                "README.md", "LICENSE", "LICENSE.md", "LICENSE.txt", "CREDITS.md", "AGENTS.md", ".DS_Store"}
+                "README.md", "LICENSE", "LICENSE.md", "LICENSE.txt", "CREDITS.md", "AGENTS.md", ".DS_Store", ".github"}
 FORBIDDEN_STRINGS = ["JBFramework.Testing", "KitTestRunner", "KitTestSuite", "KitSuites", "SaveFingerprint", "JB_TEST", "JB_UI_SHOTS", "JB_PROBE",
                      "HearthTestRunner"]
 # the framework DLL names its test assembly in [InternalsVisibleTo("JBFramework.Testing")]: that one string is allowed there
@@ -57,7 +59,13 @@ FRAMEWORK_ALLOWED_STRINGS = {"JBFramework.Testing"}
 FRAMEWORK_EXCLUDES = ["/sample/", "/build/", "/api/", "/TestMod/", "/src/", "/docs/", "/guard/", "/standalone/", "/API.md"]
 FRAMEWORK_ROOT_ALLOWED = {"sample", "build", "api", "TestMod", "docs", "guard", "standalone", "API.md"}
 RSYNC_EXCLUDES = ["/Source/", "/Workshop/", "/tools/", "obj/", "bin/", ".git/", "/.git", "*.csproj", "_frozen16/", "*.pre-kit", "*.pdb", ".DS_Store",
-                  ".gitignore", ".gitattributes"]
+                  ".gitignore", ".gitattributes", ".github/", "/.github"]
+GH_START, GH_END = "<!-- github-only:start", "<!-- github-only:end -->"
+DONATE_ERR = ("ko-fi.com/jbmods", "mods.jberger.de/kofi", "github-only:start", "github-only:end")   # Ludeon EULA: no donation ads inside mods (Workshop description and GitHub only)
+DONATE_WARN = ("patreon.com", "paypal.me", "buymeacoffee.com", "github.com/sponsors", "liberapay.com")   # credits may link other authors
+DONATE_KOFI = "ko-fi.com"                                  # warning only when no DONATE_ERR string is in the same file
+DONATE_EXT = (".md", ".markdown", ".txt", ".xml", ".yml", ".yaml", ".json", ".html", ".htm", ".bbcode", ".cfg", ".ini", ".csv", ".url", ".svg", ".rtf")   # plus files without extension
+DONATE_TEXT_MAX, DONATE_DLL_MAX = 2 * 1024 * 1024, 30 * 1024 * 1024
 TEX_TAGS = {"texPath", "uiIconPath", "iconPath"}
 TEX_EXT = (".png", ".jpg", ".jpeg", ".psd", ".tga", ".bmp")
 
@@ -463,13 +471,15 @@ def step_copy(mod, dest, R, dry):
     cmd = ["rsync", "-a", "--delete", "--delete-excluded"] + [f"--exclude={e}" for e in excl] + [mod.rstrip("/") + "/", dest.rstrip("/") + "/"]
     p = subprocess.run(cmd, capture_output=True, text=True)
     if p.returncode: R.err("rsync failed: " + p.stderr.strip()); return False
+    e = strip_github_block(os.path.join(dest, "README.md"))
+    if e: R.err(e); purge_tainted(dest, R); return False
     bad = []
     n = 0
     for d, ds, fs in os.walk(dest):
         rel = os.path.relpath(d, dest)
         for x in ds + fs:
             r = os.path.normpath(os.path.join(rel, x))
-            if x in ("obj", "bin", ".git", "_frozen16", ".DS_Store", ".gitignore") or x.endswith((".csproj", ".pre-kit", ".pdb")) or r in ("Source", "Workshop", "tools"): bad.append(r)
+            if x in ("obj", "bin", ".git", ".github", "_frozen16", ".DS_Store", ".gitignore") or x.endswith((".csproj", ".pre-kit", ".pdb")) or r in ("Source", "Workshop", "tools"): bad.append(r)
             if is_framework(mod) and r in ("sample", "build", "api", "TestMod", "src", "standalone", "API.md"): bad.append(r)
         n += len(fs)
     if bad: R.err("excluded names in the copy: " + ", ".join(bad[:10]))
@@ -485,8 +495,82 @@ def step_copy(mod, dest, R, dry):
                     if f.lower().startswith(fw_identity()["JBFrameworkAssemblyName"].lower() + ".testing"): R.err(f"copy: {f} is the test harness"); continue
                     hits = scan_dll(os.path.join(root, f), framework=is_framework(mod) and f.lower() == fw_identity()["JBFrameworkAssemblyName"].lower() + ".dll")
                     if hits: R.err(f"copy: {f} contains test code {hits}")
+    if donation_scan(dest, R): purge_tainted(dest, R); return False
     if not any(e.startswith("[copy]") for e in R.errors): R.ok(f"{n} files copied to {dest}")
     return not any(e.startswith("[copy]") for e in R.errors)
+
+
+def strip_github_text(text):
+    """Cut every github-only block out of README text. -> (new_text, error or None). No marker = text returned untouched.
+    Same algorithm as HearthHarbor/tools/package.py strip_github_only: both packagers must ship identical bytes for the same README."""
+    lines = re.findall(r"[^\r\n]*(?:\r\n|\n|\r)|[^\r\n]+", text)
+    eol_of = lambda l: l[len(l.rstrip("\r\n")):]
+    blocks, open_at = [], None
+    for i, l in enumerate(lines):
+        if l.lstrip().startswith(GH_START):
+            if open_at is not None: return text, "second github-only:start before an end marker in README.md"
+            open_at = i
+        elif l.strip() == GH_END:
+            if open_at is None: return text, "github-only:end without a start marker in README.md"
+            blocks.append((open_at, i)); open_at = None
+    if open_at is not None: return text, "unterminated github-only block in README.md (start marker without <!-- github-only:end -->)"
+    if not blocks: return text, None
+    nl = next((eol_of(l) for l in lines if eol_of(l)), "\n")
+    out, pos = [], 0
+    for a, b in blocks + [(len(lines), len(lines))]:      # the text before each block, then the tail
+        seg = lines[pos:a]
+        while seg and not seg[0].strip(): seg = seg[1:]
+        while seg and not seg[-1].strip(): seg = seg[:-1]
+        if out and seg: out.append(eol_of(out[-1]) or nl)  # exactly one blank line between kept parts
+        out += seg; pos = b + 1
+    if not out: return "", None
+    if not eol_of(out[-1]): out[-1] += nl                 # a stripped file ends with exactly one line ending
+    return "".join(out), None
+
+
+def strip_github_block(path):
+    """Cut the github-only block(s) out of a README copy in place. -> error text or None (None and file untouched when there is no marker)."""
+    if not os.path.isfile(path): return None
+    raw = open(path, "rb").read().decode("utf-8", errors="surrogateescape")
+    out, err = strip_github_text(raw)
+    if err: return err
+    if out != raw: open(path, "wb").write(out.encode("utf-8", errors="surrogateescape"))
+    return None
+
+
+def donation_scan(dest, R):
+    """Scan a shipped folder (policy P1-P5). Errors via R.err / warnings via R.warn; -> number of errors found."""
+    n = 0
+    def err(m):
+        nonlocal n; n += 1; R.err(m)
+    for d, ds, fs in os.walk(dest):
+        for x in ds:
+            if x.lower() in (".github", ".git"): err(f"{x} directory in shipped content, Ludeon EULA: {os.path.relpath(os.path.join(d, x), dest)}")
+        for f in fs:
+            p = os.path.join(d, f); rel = os.path.relpath(p, dest); ext = os.path.splitext(f)[1].lower()
+            if not os.path.isfile(p): continue                   # follows symlinks: a linked file is scanned like any other
+            size = os.path.getsize(p)
+            if ext == ".dll":
+                if size > DONATE_DLL_MAX: continue
+                b = open(p, "rb").read().lower()
+                if DONATE_KOFI.encode("ascii") in b or DONATE_KOFI.encode("utf-16-le") in b:
+                    err(f"donation link compiled into a DLL ({rel}): never inside the game")
+                continue
+            if (ext and ext not in DONATE_EXT) or size > DONATE_TEXT_MAX: continue
+            b = open(p, "rb").read()
+            t = (b.decode("utf-16", errors="replace") if b[:2] in (b"\xff\xfe", b"\xfe\xff") else b.decode("utf-8", errors="replace")).lower()
+            hit = False
+            for k in DONATE_ERR:
+                if k in t: hit = True; err(f"donation link in a shipped file, Ludeon EULA, keep it in the Workshop description and on GitHub only: {rel} ({k})")
+            for k in DONATE_WARN + (() if hit else (DONATE_KOFI,)):
+                if k in t: R.warn(f"{rel} mentions {k} (fine for credits; no donation ads inside mods)")
+    return n
+
+
+def purge_tainted(dest, R):
+    """C1: delete the package folder just written so no tainted folder stays behind."""
+    shutil.rmtree(dest, ignore_errors=True)
+    print(f"    deleted tainted package folder {dest}")
 
 
 def step_dispatch(mod, rroot, fwcopy, a, dry, R):
@@ -499,6 +583,7 @@ def step_dispatch(mod, rroot, fwcopy, a, dry, R):
     p = subprocess.run(cmd, capture_output=True, text=True)
     for l in (p.stdout + p.stderr).splitlines()[-6:]: print("   ", l)
     if p.returncode: R.err(f"package_dispatch.py exit {p.returncode}"); return
+    if donation_scan(out, R): purge_tainted(out, R); return
     pidf = os.path.join(mod, "standalone", "About", "PublishedFileId.txt")
     item = {"id": int(open(pidf).read().strip()), "name": "Dispatch"} if os.path.isfile(pidf) else \
         {"create": True, "name": "Dispatch", "title": "Dispatch – Notification Center (Letters, Messages, Research)", "preview": os.path.join(out, "About", "Preview.png")}

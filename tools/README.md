@@ -36,8 +36,10 @@ Each tool prints its full usage with no arguments (module docstring). Exit 0 = p
   (relative paths resolve against `Workshop/`).
 - **Mod root**: besides About/Common/Source/Workshop/tools, version folders and the usual files, every folder that LoadFolders.xml names
   (also in a conditional `<li IfModActive=…>` entry, e.g. `Areas/<Id>`) is content, not an "unexpected entry".
-- **Copy excludes**: `/Source /Workshop /tools`, `obj/ bin/ .git/ _frozen16/`, `*.csproj *.pre-kit *.pdb .DS_Store .gitignore .gitattributes`. The
-  copy is verified (no excluded names, every `1.6/` file hash-identical, DLL scan again).
+- **Copy excludes**: `/Source /Workshop /tools`, `obj/ bin/ .git/ _frozen16/`, `*.csproj *.pre-kit *.pdb .DS_Store .gitignore .gitattributes .github`. The
+  `<!-- github-only:start … github-only:end -->` block is cut from the copied README.md only (line endings kept, no marker = untouched, unbalanced markers = error and the package folder is deleted). The copy is verified (no excluded names,
+  every `1.6/` file hash-identical, DLL scan again) and scanned: `ko-fi.com/jbmods`, `mods.jberger.de/kofi` or a github-only marker in any shipped text file (incl. extensionless, UTF-16 BOM), `ko-fi.com` inside a DLL (ASCII/UTF-16LE) or a `.github`/`.git` folder (any case)
+  is an error (the package folder is deleted) (Ludeon EULA: no donation ads inside mods); patreon/paypal.me/buymeacoffee/github sponsors/liberapay only warn.
 - **DLL scan** of `1.7/`, `1.6/` and `Common/Assemblies`; strings (ASCII and UTF-16): JBFramework.Testing, KitTestRunner, KitTestSuite, KitSuites, SaveFingerprint, JB_TEST, JB_UI_SHOTS, JB_PROBE, HearthTestRunner.
 - **Defs lint**: duplicates are keyed by (def tag, defName) per version view from LoadFolders.xml. The 1.7 view fails the release; the frozen 1.6
   view only warns (nothing there can be fixed). Textures are checked for `texPath`, `uiIconPath`, `iconPath`: a missing file next to existing

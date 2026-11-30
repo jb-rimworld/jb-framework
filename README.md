@@ -286,3 +286,11 @@ framework's harness: import `build/JBTests.props`, which adds the harness to tes
 XML · `sample/` dependent sample mods · `TestMod/` the local in-game test harness (never published) · `tools/` build, test (`jbmod`),
 release and API tools · `Common/` texts, icons and the known-mods data. How the framework is built inside, the hook points, the test
 harness and the release checks: **[docs/CONTRIBUTING.md](docs/CONTRIBUTING.md)**.
+
+<!-- github-only:start · shown on GitHub only; the release tools strip this block from the Workshop package -->
+## Support
+
+[![Like the mods? Feed the modder.](https://mods.jberger.de/kofi.png)](https://ko-fi.com/jbmods)
+
+The mods are free and stay free. The tip jar is optional: [ko-fi.com/jbmods](https://ko-fi.com/jbmods). Missing a feature or a whole mod? [Commissions are open](https://ko-fi.com/jbmods/commissions), and whatever gets built is released for everyone.
+<!-- github-only:end -->

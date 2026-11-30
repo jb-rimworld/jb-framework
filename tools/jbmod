@@ -246,7 +246,7 @@ trap 'release_slot; exit 130' INT TERM
 slot_copy() {
   local src=$1 dst=$2 newpid=$3; shift 3
   rm -rf "$dst"; mkdir -p "$dst"
-  rsync -a --delete --exclude /Source --exclude /Workshop --exclude /tools --exclude .git --exclude /docs --exclude /_scratch \
+  rsync -a --delete --exclude /Source --exclude /Workshop --exclude /tools --exclude .git --exclude .github --exclude /docs --exclude /_scratch \
     --exclude obj/ --exclude bin/ --exclude '*.csproj' --exclude '*.pre-kit' "$@" "$src/" "$dst/"
   local old; old=$(pid_of "$src")
   sed -i '' -e "s#<packageId>$old</packageId>#<packageId>$newpid</packageId>#" \
