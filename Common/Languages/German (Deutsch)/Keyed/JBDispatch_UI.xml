@@ -1,0 +1,110 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Dispatch-Oberfläche (Leiste, Schublade, Verlauf, Einstellungen). Gleiche Schlüssel und Platzhalter wie English/Keyed/JBDispatch_UI.xml. -->
+<LanguageData>
+  <JBD.UI.AllTiers>Alle Stufen</JBD.UI.AllTiers>
+  <JBD.UI.Answer>Antworten…</JBD.UI.Answer>
+  <JBD.UI.BellFloor>Nie leiser als Wichtig: Das kann dich einen Kolonisten kosten.</JBD.UI.BellFloor>
+  <JBD.UI.BellTip>Wie laut ist diese Art? Jetzt: {0}.\nKlick: Wichtig → Normal → Niedrig → Stumm.</JBD.UI.BellTip>
+  <JBD.UI.ButtonTip>Dispatch: {0} ungelesen.\n\nKlick: Schublade öffnen.\nRechtsklick: alles als gelesen markieren.</JBD.UI.ButtonTip>
+  <JBD.UI.CardHint>Rechtsklick: gelesen · Umschalt + Rechtsklick: Menü</JBD.UI.CardHint>
+  <JBD.UI.CardTip>Klick: Einzelheiten. Glocke: wie laut diese Art ist.</JBD.UI.CardTip>
+  <JBD.UI.CatHelp>Die Stufe bestimmt, wie laut ein Brief ist; die Meldungsart, was mit den kleinen Meldungen oben links passiert. Ein ≥ heißt: nie leiser als Wichtig, weil es dich einen Kolonisten kosten kann.</JBD.UI.CatHelp>
+  <JBD.UI.Categories>Kategorien</JBD.UI.Categories>
+  <JBD.UI.ChipAll>Alle</JBD.UI.ChipAll>
+  <JBD.UI.ChipImportant>Wichtig</JBD.UI.ChipImportant>
+  <JBD.UI.ChipUnread>Ungelesen</JBD.UI.ChipUnread>
+  <JBD.UI.CloseOnClick>Schublade schließt bei einem Klick daneben (Escape schließt immer)</JBD.UI.CloseOnClick>
+  <JBD.UI.CloseOnJump>Schublade schließt, wenn ein Sprung auf eine andere Karte oder die Welt führt</JBD.UI.CloseOnJump>
+  <JBD.UI.CloseTip>Schließen (Escape)</JBD.UI.CloseTip>
+  <JBD.UI.ColCategory>Kategorie</JBD.UI.ColCategory>
+  <JBD.UI.ColLetters>Briefe</JBD.UI.ColLetters>
+  <JBD.UI.ColMessages>Meldungen</JBD.UI.ColMessages>
+  <JBD.UI.ColTier>Stufe</JBD.UI.ColTier>
+  <JBD.UI.CompatAutoClose>Läuft. Es kümmert sich weiter um das Forschungsfenster; Dispatch legt seinen Brief unter Forschung ab.</JBD.UI.CompatAutoClose>
+  <JBD.UI.CompatCAT>Läuft. Händlerauswahl-Briefe bleiben in der Leiste und werden nie für dich entfernt.</JBD.UI.CompatCAT>
+  <JBD.UI.CompatDismissAll>Läuft. Es räumt nur die Briefe im Stapel des Grundspiels; „Alle gelesen“ in Dispatch erledigt den Rest.</JBD.UI.CompatDismissAll>
+  <JBD.UI.CompatNone>Keine der Mods, die Dispatch kennt, ist aktiv. Briefe und Meldungen aller anderen Mods werden ohnehin über die Wege des Grundspiels sortiert.</JBD.UI.CompatNone>
+  <JBD.UI.CompatRW>Läuft. Seine „Forschung begonnen“-Meldungen werden gebündelt; die automatische Auswahl von Dispatch bleibt aus.</JBD.UI.CompatRW>
+  <JBD.UI.CompatRimling>Läuft. Seine Forschungswarteschlange wird einmal pro Welt übernommen.</JBD.UI.CompatRimling>
+  <JBD.UI.CompatVRP>Läuft. Überfallbriefe behalten ihre Live-Beschriftung und bleiben laut.</JBD.UI.CompatVRP>
+  <JBD.UI.CompatVRPQ>Läuft. Seine Warteschlange gewinnt; die Forschungswarteschlange von Dispatch bleibt verborgen.</JBD.UI.CompatVRPQ>
+  <JBD.UI.DefaultIs>Standard ({0})</JBD.UI.DefaultIs>
+  <JBD.UI.Dismiss>Entfernen</JBD.UI.Dismiss>
+  <JBD.UI.DismissTip>Entfernen (der Verlauf des Grundspiels behält Briefe)</JBD.UI.DismissTip>
+  <JBD.UI.Entries>{0} Einträge</JBD.UI.Entries>
+  <JBD.UI.FocusAutoTip>Fokusmodus hat sich selbst eingeschaltet: Auf dieser Karte droht Großes. Nur Kritisch und Wichtig kommen durch.</JBD.UI.FocusAutoTip>
+  <JBD.UI.FocusHelp>Im Fokusmodus verhalten sich normale Briefe wie niedrige, und kleine Meldungen zählen nur. Danach gibt es eine ruhige Zusammenfassung.</JBD.UI.FocusHelp>
+  <JBD.UI.FocusOffTip>Fokusmodus: Nur Kritisch und Wichtig kommen durch, der Rest wartet leise. Klick: ein.</JBD.UI.FocusOffTip>
+  <JBD.UI.FocusOnTip>Fokusmodus ist an: Nur Kritisch und Wichtig kommen durch.</JBD.UI.FocusOnTip>
+  <JBD.UI.FocusOnTip2>Fokusmodus ist an: Nur Kritisch und Wichtig kommen durch. Klick: aus.</JBD.UI.FocusOnTip2>
+  <JBD.UI.FocusWaiting>Fokusmodus: {0} neue warten leise.</JBD.UI.FocusWaiting>
+  <JBD.UI.GearTip>Schlummern, stumm schalten, Einstellungen</JBD.UI.GearTip>
+  <JBD.UI.History>Verlauf</JBD.UI.History>
+  <JBD.UI.HistoryTip>Ganzer Verlauf (großes Fenster mit Filtern)</JBD.UI.HistoryTip>
+  <JBD.UI.HistoryTitle>Dispatch: Verlauf</JBD.UI.HistoryTitle>
+  <JBD.UI.Jump>Hinspringen</JBD.UI.Jump>
+  <JBD.UI.JumpTip>Hinspringen</JBD.UI.JumpTip>
+  <JBD.UI.KindLike>„{0}“ und Ähnliches</JBD.UI.KindLike>
+  <JBD.UI.KindsNone>Noch keine. Fahr in der Schublade über eine Karte und klick auf ihre Glocke, um eine Art lauter oder leiser zu stellen.</JBD.UI.KindsNone>
+  <JBD.UI.LetDock>Sofort eingeordnet</JBD.UI.LetDock>
+  <JBD.UI.LetHistory>Nur im Verlauf</JBD.UI.LetHistory>
+  <JBD.UI.LetPinned>Bleibt, ohne Pause</JBD.UI.LetPinned>
+  <JBD.UI.LetPinnedPause>Bleibt, darf pausieren</JBD.UI.LetPinnedPause>
+  <JBD.UI.LetToast>Kurz zeigen, dann einordnen</JBD.UI.LetToast>
+  <JBD.UI.MarkAllRead>Alle gelesen</JBD.UI.MarkAllRead>
+  <JBD.UI.MarkRead>Als gelesen</JBD.UI.MarkRead>
+  <JBD.UI.MarkUnread>Als ungelesen</JBD.UI.MarkUnread>
+  <JBD.UI.ModeBadgeDesc>Nur Zähler: keine Zeile, es zählt nur an der Leiste.</JBD.UI.ModeBadgeDesc>
+  <JBD.UI.ModeFoldDesc>Bündeln: Eine Häufung wird zu einer Zeile („6 neu, zuletzt: …“).</JBD.UI.ModeFoldDesc>
+  <JBD.UI.ModeMuteDesc>Stumm: nur im Verlauf. Nicht mal ein Zähler.</JBD.UI.ModeMuteDesc>
+  <JBD.UI.ModeShowDesc>Anzeigen: Die Meldung erscheint wie im Grundspiel.</JBD.UI.ModeShowDesc>
+  <JBD.UI.Mods>Mods</JBD.UI.Mods>
+  <JBD.UI.MoreTip>Weitere Kategorien mit Neuem. Klick: Schublade öffnen.</JBD.UI.MoreTip>
+  <JBD.UI.MuteFloored>Diese Art stumm schalten: geht nicht, sie kann dich einen Kolonisten kosten</JBD.UI.MuteFloored>
+  <JBD.UI.NUnread>{0} ungelesen</JBD.UI.NUnread>
+  <JBD.UI.NoMatch>Nichts passt zu „{0}“.</JBD.UI.NoMatch>
+  <JBD.UI.Open>Öffnen</JBD.UI.Open>
+  <JBD.UI.OpenDrawerTip>In der Schublade öffnen</JBD.UI.OpenDrawerTip>
+  <JBD.UI.OpenLetter>Brief öffnen</JBD.UI.OpenLetter>
+  <JBD.UI.PauseNever>Leisere Stufen pausieren nie.</JBD.UI.PauseNever>
+  <JBD.UI.PauseTip>Das Grundspiel darf bei diesen Briefen pausieren.</JBD.UI.PauseTip>
+  <JBD.UI.PickOne>Links etwas auswählen.</JBD.UI.PickOne>
+  <JBD.UI.Pin>Anheften</JBD.UI.Pin>
+  <JBD.UI.PinTip>Angeheftetes bleibt für immer im Verlauf des Grundspiels (Archiv).</JBD.UI.PinTip>
+  <JBD.UI.PreviewTip>Den Ton dieser Kategorie abspielen</JBD.UI.PreviewTip>
+  <JBD.UI.RegisteredCat>Von einer Mod angemeldet ({0}).</JBD.UI.RegisteredCat>
+  <JBD.UI.ResearchNone>Abgeschlossene Forschung landet in der Kategorie Forschung. Eigene Optionen (Fenster, Bündel, Warteschlange) erscheinen hier, wenn das Forschungsmodul da ist.</JBD.UI.ResearchNone>
+  <JBD.UI.ResetAll>Alle zurücksetzen</JBD.UI.ResetAll>
+  <JBD.UI.ResetAllConfirm>Alle {0} Regeln für einzelne Arten vergessen?</JBD.UI.ResetAllConfirm>
+  <JBD.UI.ResetKind>Zurück zur Regel der Kategorie</JBD.UI.ResetKind>
+  <JBD.UI.RowTip>Klick: hinspringen oder öffnen.</JBD.UI.RowTip>
+  <JBD.UI.Search>Suchen…</JBD.UI.Search>
+  <JBD.UI.SecCompat>Andere Mods</JBD.UI.SecCompat>
+  <JBD.UI.SecFocus>Fokusmodus</JBD.UI.SecFocus>
+  <JBD.UI.SecRail>Leiste und Schublade</JBD.UI.SecRail>
+  <JBD.UI.SecResearch>Forschung</JBD.UI.SecResearch>
+  <JBD.UI.SecSound>Töne</JBD.UI.SecSound>
+  <JBD.UI.SetIntro>Sortiert jeden Brief und jede Meldung danach, wie laut sie sein sollen. Überfälle, Todesfälle, Händler und Aufträge bleiben immer laut; der Rest wartet in der Leiste rechts, gezählt und gebündelt.</JBD.UI.SetIntro>
+  <JBD.UI.SettingsTip>Einstellungen</JBD.UI.SettingsTip>
+  <JBD.UI.StateNotStarted>Die Engine läuft nicht (eine andere Kopie von Dispatch hat sie, oder der Start schlug fehl; siehe Log).</JBD.UI.StateNotStarted>
+  <JBD.UI.StateOff>Dispatch ist aus oder pausiert: Gerade läuft alles genau wie im Grundspiel.</JBD.UI.StateOff>
+  <JBD.UI.StateVanilla>Voreinstellung Grundspiel: Dispatch führt nur den Verlauf.</JBD.UI.StateVanilla>
+  <JBD.UI.TestHint>Eine pro Stufe, dazu eine Häufung Meldungen zum Bündeln.</JBD.UI.TestHint>
+  <JBD.UI.TestInGame>Testmitteilungen gehen nur in einem laufenden Spiel.</JBD.UI.TestInGame>
+  <JBD.UI.TierAndLouder>{0} und lauter</JBD.UI.TierAndLouder>
+  <JBD.UI.TierHintCritical>bleibt, Ton, darf pausieren</JBD.UI.TierHintCritical>
+  <JBD.UI.TierHintImportant>bleibt, Ton</JBD.UI.TierHintImportant>
+  <JBD.UI.TierHintLow>stiller Zähler</JBD.UI.TierHintLow>
+  <JBD.UI.TierHintMuted>nur Verlauf</JBD.UI.TierHintMuted>
+  <JBD.UI.TierHintNormal>kurz zeigen, Ping, dann einordnen</JBD.UI.TierHintNormal>
+  <JBD.UI.TierMenuTip>Klick: auswählen.</JBD.UI.TierMenuTip>
+  <JBD.UI.TierTip>Standard: {0}. Klick zum Ändern.</JBD.UI.TierTip>
+  <JBD.UI.Title>Dispatch</JBD.UI.Title>
+  <JBD.UI.Undo>Rückgängig</JBD.UI.Undo>
+  <JBD.UI.Undo.Floor>{0} bleibt mindestens Wichtig. Es kann dich einen Kolonisten kosten.</JBD.UI.Undo.Floor>
+  <JBD.UI.Undo.Muted>{0}: jetzt stumm.</JBD.UI.Undo.Muted>
+  <JBD.UI.Undo.Tier>{0}: jetzt {1}.</JBD.UI.Undo.Tier>
+  <JBD.UI.Undone>Rückgängig gemacht.</JBD.UI.Undone>
+  <JBD.UI.Unpin>Lösen</JBD.UI.Unpin>
+  <JBD.UI.UnreadOnly>Nur ungelesene</JBD.UI.UnreadOnly>
+</LanguageData>

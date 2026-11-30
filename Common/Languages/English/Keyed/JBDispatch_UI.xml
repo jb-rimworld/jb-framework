@@ -1,0 +1,110 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Dispatch UI (rail, drawer, history, settings; UI worker). Same keys and placeholders as German (Deutsch)/Keyed/JBDispatch_UI.xml. -->
+<LanguageData>
+  <JBD.UI.AllTiers>All tiers</JBD.UI.AllTiers>
+  <JBD.UI.Answer>Answer…</JBD.UI.Answer>
+  <JBD.UI.BellFloor>Never quieter than Important: it can cost you a colonist.</JBD.UI.BellFloor>
+  <JBD.UI.BellTip>How loud is this kind? Now: {0}.\nClick: Important → Normal → Low → Muted.</JBD.UI.BellTip>
+  <JBD.UI.ButtonTip>Dispatch: {0} unread.\n\nClick: open the drawer.\nRight click: mark everything read.</JBD.UI.ButtonTip>
+  <JBD.UI.CardHint>Right click: mark read · Shift + right click: menu</JBD.UI.CardHint>
+  <JBD.UI.CardTip>Click: details. Bell: how loud this kind is.</JBD.UI.CardTip>
+  <JBD.UI.CatHelp>Tier decides how loud a letter is; message mode decides what happens to the small messages top left. A ≥ means: never quieter than Important, because it can cost you a colonist.</JBD.UI.CatHelp>
+  <JBD.UI.Categories>Categories</JBD.UI.Categories>
+  <JBD.UI.ChipAll>All</JBD.UI.ChipAll>
+  <JBD.UI.ChipImportant>Important</JBD.UI.ChipImportant>
+  <JBD.UI.ChipUnread>Unread</JBD.UI.ChipUnread>
+  <JBD.UI.CloseOnClick>Drawer closes on a click outside it (Escape always does)</JBD.UI.CloseOnClick>
+  <JBD.UI.CloseOnJump>Drawer closes when a jump goes to another map or the world</JBD.UI.CloseOnJump>
+  <JBD.UI.CloseTip>Close (Escape)</JBD.UI.CloseTip>
+  <JBD.UI.ColCategory>Category</JBD.UI.ColCategory>
+  <JBD.UI.ColLetters>Letters</JBD.UI.ColLetters>
+  <JBD.UI.ColMessages>Messages</JBD.UI.ColMessages>
+  <JBD.UI.ColTier>Tier</JBD.UI.ColTier>
+  <JBD.UI.CompatAutoClose>Works. It keeps handling the research pop-up; Dispatch files its letter under Research.</JBD.UI.CompatAutoClose>
+  <JBD.UI.CompatCAT>Works. Trader selection letters stay in the lane and are never dismissed for you.</JBD.UI.CompatCAT>
+  <JBD.UI.CompatDismissAll>Works. It clears only the letters in the vanilla stack; "Mark all read" in Dispatch does the rest.</JBD.UI.CompatDismissAll>
+  <JBD.UI.CompatNone>None of the mods Dispatch knows about is active. Letters and messages of all other mods are sorted through the vanilla funnels anyway.</JBD.UI.CompatNone>
+  <JBD.UI.CompatRW>Works. Its "started research" messages are folded; Dispatch's auto-pick stays off.</JBD.UI.CompatRW>
+  <JBD.UI.CompatRimling>Works. Its research queue is taken over once per world.</JBD.UI.CompatRimling>
+  <JBD.UI.CompatVRP>Works. Raid letters keep their live labels and stay loud.</JBD.UI.CompatVRP>
+  <JBD.UI.CompatVRPQ>Works. Its queue wins; Dispatch's research queue stays hidden.</JBD.UI.CompatVRPQ>
+  <JBD.UI.DefaultIs>Default ({0})</JBD.UI.DefaultIs>
+  <JBD.UI.Dismiss>Dismiss</JBD.UI.Dismiss>
+  <JBD.UI.DismissTip>Dismiss (the vanilla History keeps letters)</JBD.UI.DismissTip>
+  <JBD.UI.Entries>{0} entries</JBD.UI.Entries>
+  <JBD.UI.FocusAutoTip>Focus mode is on by itself: a major threat is on this map. Only Critical and Important get through.</JBD.UI.FocusAutoTip>
+  <JBD.UI.FocusHelp>While focus is on, Normal letters behave like Low and small messages only count. When it ends you get one calm summary.</JBD.UI.FocusHelp>
+  <JBD.UI.FocusOffTip>Focus mode: only Critical and Important get through, the rest waits quietly. Click: on.</JBD.UI.FocusOffTip>
+  <JBD.UI.FocusOnTip>Focus mode is on: only Critical and Important get through.</JBD.UI.FocusOnTip>
+  <JBD.UI.FocusOnTip2>Focus mode is on: only Critical and Important get through. Click: off.</JBD.UI.FocusOnTip2>
+  <JBD.UI.FocusWaiting>Focus mode: {0} new wait quietly.</JBD.UI.FocusWaiting>
+  <JBD.UI.GearTip>Snooze, mute, settings</JBD.UI.GearTip>
+  <JBD.UI.History>History</JBD.UI.History>
+  <JBD.UI.HistoryTip>Full history (big window with filters)</JBD.UI.HistoryTip>
+  <JBD.UI.HistoryTitle>Dispatch: history</JBD.UI.HistoryTitle>
+  <JBD.UI.Jump>Jump</JBD.UI.Jump>
+  <JBD.UI.JumpTip>Jump there</JBD.UI.JumpTip>
+  <JBD.UI.KindLike>"{0}" and similar</JBD.UI.KindLike>
+  <JBD.UI.KindsNone>None yet. Hover a card in the drawer and click its bell to make one kind louder or quieter.</JBD.UI.KindsNone>
+  <JBD.UI.LetDock>Docks at once</JBD.UI.LetDock>
+  <JBD.UI.LetHistory>History only</JBD.UI.LetHistory>
+  <JBD.UI.LetPinned>Stays, no pause</JBD.UI.LetPinned>
+  <JBD.UI.LetPinnedPause>Stays, may pause</JBD.UI.LetPinnedPause>
+  <JBD.UI.LetToast>Toast, then docks</JBD.UI.LetToast>
+  <JBD.UI.MarkAllRead>Mark all read</JBD.UI.MarkAllRead>
+  <JBD.UI.MarkRead>Mark read</JBD.UI.MarkRead>
+  <JBD.UI.MarkUnread>Mark unread</JBD.UI.MarkUnread>
+  <JBD.UI.ModeBadgeDesc>Badge only: no line, it just counts on the rail.</JBD.UI.ModeBadgeDesc>
+  <JBD.UI.ModeFoldDesc>Fold: a burst becomes one line ("6 new, latest: …").</JBD.UI.ModeFoldDesc>
+  <JBD.UI.ModeMuteDesc>Mute: history only. Not even a badge.</JBD.UI.ModeMuteDesc>
+  <JBD.UI.ModeShowDesc>Show: the message line appears like vanilla.</JBD.UI.ModeShowDesc>
+  <JBD.UI.Mods>Mods</JBD.UI.Mods>
+  <JBD.UI.MoreTip>More categories with news. Click: open the drawer.</JBD.UI.MoreTip>
+  <JBD.UI.MuteFloored>Mute this kind: not possible, it can cost you a colonist</JBD.UI.MuteFloored>
+  <JBD.UI.NUnread>{0} unread</JBD.UI.NUnread>
+  <JBD.UI.NoMatch>Nothing matches "{0}".</JBD.UI.NoMatch>
+  <JBD.UI.Open>Open</JBD.UI.Open>
+  <JBD.UI.OpenDrawerTip>Open in the drawer</JBD.UI.OpenDrawerTip>
+  <JBD.UI.OpenLetter>Open letter</JBD.UI.OpenLetter>
+  <JBD.UI.PauseNever>Quieter tiers never pause.</JBD.UI.PauseNever>
+  <JBD.UI.PauseTip>Let vanilla pause the game for these letters.</JBD.UI.PauseTip>
+  <JBD.UI.PickOne>Pick something on the left.</JBD.UI.PickOne>
+  <JBD.UI.Pin>Pin</JBD.UI.Pin>
+  <JBD.UI.PinTip>Pinned items stay in the vanilla History (Archive) for good.</JBD.UI.PinTip>
+  <JBD.UI.PreviewTip>Play this category's ping</JBD.UI.PreviewTip>
+  <JBD.UI.RegisteredCat>Registered by a mod ({0}).</JBD.UI.RegisteredCat>
+  <JBD.UI.ResearchNone>Finished research lands in the category Research. Its own options (pop-up, bundles, queue) appear here when the research module is present.</JBD.UI.ResearchNone>
+  <JBD.UI.ResetAll>Reset all</JBD.UI.ResetAll>
+  <JBD.UI.ResetAllConfirm>Forget all {0} rules for single kinds?</JBD.UI.ResetAllConfirm>
+  <JBD.UI.ResetKind>Back to the category's rule</JBD.UI.ResetKind>
+  <JBD.UI.RowTip>Click: jump there, or open it.</JBD.UI.RowTip>
+  <JBD.UI.Search>Search…</JBD.UI.Search>
+  <JBD.UI.SecCompat>Other mods</JBD.UI.SecCompat>
+  <JBD.UI.SecFocus>Focus mode</JBD.UI.SecFocus>
+  <JBD.UI.SecRail>Rail and drawer</JBD.UI.SecRail>
+  <JBD.UI.SecResearch>Research</JBD.UI.SecResearch>
+  <JBD.UI.SecSound>Sounds</JBD.UI.SecSound>
+  <JBD.UI.SetIntro>Sorts every letter and message by how loud it should be. Raids, deaths, traders and quests always stay loud; the rest waits in the rail on the right, counted and folded.</JBD.UI.SetIntro>
+  <JBD.UI.SettingsTip>Settings</JBD.UI.SettingsTip>
+  <JBD.UI.StateNotStarted>The engine is not running (another copy of Dispatch owns it, or it failed to start; see the log).</JBD.UI.StateNotStarted>
+  <JBD.UI.StateOff>Dispatch is switched off or paused: everything works exactly like vanilla right now.</JBD.UI.StateOff>
+  <JBD.UI.StateVanilla>Preset Vanilla: Dispatch only keeps the history.</JBD.UI.StateVanilla>
+  <JBD.UI.TestHint>One per tier, plus a burst of messages to fold.</JBD.UI.TestHint>
+  <JBD.UI.TestInGame>Test notifications work in a running game.</JBD.UI.TestInGame>
+  <JBD.UI.TierAndLouder>{0} and louder</JBD.UI.TierAndLouder>
+  <JBD.UI.TierHintCritical>stays, sound, may pause</JBD.UI.TierHintCritical>
+  <JBD.UI.TierHintImportant>stays, sound</JBD.UI.TierHintImportant>
+  <JBD.UI.TierHintLow>silent badge</JBD.UI.TierHintLow>
+  <JBD.UI.TierHintMuted>history only</JBD.UI.TierHintMuted>
+  <JBD.UI.TierHintNormal>toast, ping, then docks</JBD.UI.TierHintNormal>
+  <JBD.UI.TierMenuTip>Click: choose.</JBD.UI.TierMenuTip>
+  <JBD.UI.TierTip>Default: {0}. Click to change.</JBD.UI.TierTip>
+  <JBD.UI.Title>Dispatch</JBD.UI.Title>
+  <JBD.UI.Undo>Undo</JBD.UI.Undo>
+  <JBD.UI.Undo.Floor>{0} stays at least Important. It can cost you a colonist.</JBD.UI.Undo.Floor>
+  <JBD.UI.Undo.Muted>{0}: muted now.</JBD.UI.Undo.Muted>
+  <JBD.UI.Undo.Tier>{0}: now {1}.</JBD.UI.Undo.Tier>
+  <JBD.UI.Undone>Undone.</JBD.UI.Undone>
+  <JBD.UI.Unpin>Unpin</JBD.UI.Unpin>
+  <JBD.UI.UnreadOnly>Unread only</JBD.UI.UnreadOnly>
+</LanguageData>
