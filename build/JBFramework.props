@@ -24,6 +24,12 @@
     <NoWarn>$(NoWarn);CS0649;CS0169;CS0414;CS8632;CA1416</NoWarn>
   </PropertyGroup>
 
+  <!-- The Dispatch engine (Source/JBDispatch) is built with the framework and lies beside JBFramework.dll; the framework compiles
+       against it (adapter + KitDispatch facade). Private=False: the build writes it to the same Assemblies folder itself. -->
+  <ItemGroup>
+    <ProjectReference Include="$(JBFrameworkRoot)Source/JBDispatch/JBDispatch.csproj" Private="False" />
+  </ItemGroup>
+
   <Target Name="JBFrameworkIdentity" BeforeTargets="CoreCompile;BeforeBuild">
     <!-- the commit, "-dirty" only for changed SOURCE: the build's own outputs (DLLs, doc XML, generated About.xml) are tracked files too,
          and counting them made the second build of a pair (1.7 then 1.6) say dirty (1.6 hazard review, finding 6) -->

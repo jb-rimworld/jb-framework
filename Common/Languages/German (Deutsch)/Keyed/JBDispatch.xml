@@ -1,0 +1,83 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Dispatch (Mitteilungszentrale, JBDispatch.dll). Gleiche Schlüssel und Platzhalter wie English/Keyed/JBDispatch.xml. -->
+<LanguageData>
+  <JBD.Ago.Days>vor {0} T</JBD.Ago.Days>
+  <JBD.Ago.Hours>vor {0} Std.</JBD.Ago.Hours>
+  <JBD.Ago.Now>gerade eben</JBD.Ago.Now>
+  <JBD.Cat.bank>Silverline</JBD.Cat.bank>
+  <JBD.Cat.colonists>Kolonisten</JBD.Cat.colonists>
+  <JBD.Cat.deaths>Todesfälle</JBD.Cat.deaths>
+  <JBD.Cat.devil>Teufel &amp; Engel</JBD.Cat.devil>
+  <JBD.Cat.events>Ereignisse</JBD.Cat.events>
+  <JBD.Cat.healing>Heilung</JBD.Cat.healing>
+  <JBD.Cat.health>Gesundheit</JBD.Cat.health>
+  <JBD.Cat.hospital>RimWard</JBD.Cat.hospital>
+  <JBD.Cat.hospitality>Hearth &amp; Harbor</JBD.Cat.hospitality>
+  <JBD.Cat.mods>Andere Mods</JBD.Cat.mods>
+  <JBD.Cat.other>Sonstiges</JBD.Cat.other>
+  <JBD.Cat.quests>Aufträge</JBD.Cat.quests>
+  <JBD.Cat.research>Forschung</JBD.Cat.research>
+  <JBD.Cat.system>System</JBD.Cat.system>
+  <JBD.Cat.threats>Bedrohungen</JBD.Cat.threats>
+  <JBD.Cat.trade>Handel &amp; Besuch</JBD.Cat.trade>
+  <JBD.Focus.Summary>Während du beschäftigt warst: {0} neu</JBD.Focus.Summary>
+  <JBD.Fold.Line>{0}: {1} neu (zuletzt: {2})</JBD.Fold.Line>
+  <JBD.Menu.FocusOff>Fokusmodus aus</JBD.Menu.FocusOff>
+  <JBD.Menu.FocusOn>Fokusmodus an</JBD.Menu.FocusOn>
+  <JBD.Menu.MarkAllRead>Alles als gelesen markieren</JBD.Menu.MarkAllRead>
+  <JBD.Menu.MuteKind>Diese Art stummschalten ({0})</JBD.Menu.MuteKind>
+  <JBD.Menu.Settings>Einstellungen der Kategorie</JBD.Menu.Settings>
+  <JBD.Menu.Snooze1d>1 Tag Ruhe</JBD.Menu.Snooze1d>
+  <JBD.Menu.Snooze1h>1 Stunde Ruhe</JBD.Menu.Snooze1h>
+  <JBD.Menu.SnoozeSession>Ruhe bis zum Neustart</JBD.Menu.SnoozeSession>
+  <JBD.Menu.Wake>Wieder wecken</JBD.Menu.Wake>
+  <JBD.Mode.Badge>Nur Zähler</JBD.Mode.Badge>
+  <JBD.Mode.Fold>Bündeln</JBD.Mode.Fold>
+  <JBD.Mode.Mute>Stumm</JBD.Mode.Mute>
+  <JBD.Mode.Show>Anzeigen</JBD.Mode.Show>
+  <JBD.Paused.Text>Dispatch ist wiederholt auf Fehler gestoßen und hat sich zurückgezogen. Briefe und Meldungen verhalten sich bis zum nächsten Start wieder wie im Grundspiel.\n\n{0}\n\nEinzelheiten stehen in Config/JBDispatch.log.</JBD.Paused.Text>
+  <JBD.Paused.Title>Dispatch: pausiert</JBD.Paused.Title>
+  <JBD.Preset.Balanced>Ausgewogen</JBD.Preset.Balanced>
+  <JBD.Preset.Quiet>Leise</JBD.Preset.Quiet>
+  <JBD.Preset.Vanilla>Grundspiel</JBD.Preset.Vanilla>
+  <JBD.Preset.Verbose>Gesprächig</JBD.Preset.Verbose>
+  <JBD.Rail.ButtonTip>Dispatch: {0} ungelesen. Klick: öffnen. Rechtsklick: alles als gelesen markieren.</JBD.Rail.ButtonTip>
+  <JBD.Rail.Empty>Hier ist nichts. Genieß es, solange es anhält.</JBD.Rail.Empty>
+  <JBD.Rail.More>+{0} weitere</JBD.Rail.More>
+  <JBD.Rail.PillTip>Klick: öffnen. Rechtsklick: gelesen. Umschalt + Rechtsklick: Ruhe, stummschalten, Einstellungen.</JBD.Rail.PillTip>
+  <JBD.Set.AutoFocus>Fokusmodus schaltet sich bei einer großen Bedrohung selbst ein</JBD.Set.AutoFocus>
+  <JBD.Set.Categories>Kategorien</JBD.Set.Categories>
+  <JBD.Set.CategoriesDesc>Stufe oder Meldungsart anklicken, um sie zu ändern. (min.) heißt: Diese Kategorie geht nie unter Wichtig, weil sie dich einen Kolonisten kosten kann.</JBD.Set.CategoriesDesc>
+  <JBD.Set.ClassicRail>Klassische Briefspalte (keine Leiste; Dispatch sortiert und bündelt trotzdem)</JBD.Set.ClassicRail>
+  <JBD.Set.Cooldown>Pause zwischen Tönen je Kategorie: {0} s</JBD.Set.Cooldown>
+  <JBD.Set.Dnd>Bitte nicht stören (keine Töne unter Wichtig)</JBD.Set.Dnd>
+  <JBD.Set.General>Leiste, Fokus und Ton</JBD.Set.General>
+  <JBD.Set.Kinds>Deine Regeln für einzelne Arten</JBD.Set.Kinds>
+  <JBD.Set.KindsNone>Noch keine. Die Glocke an einem Eintrag legt eine an.</JBD.Set.KindsNone>
+  <JBD.Set.Locked>(min.)</JBD.Set.Locked>
+  <JBD.Set.Pause>Pause</JBD.Set.Pause>
+  <JBD.Set.PresetBalancedDesc>Wichtiges bleibt laut, der Rest wird sortiert, gezählt und gebündelt. Die Voreinstellung.</JBD.Set.PresetBalancedDesc>
+  <JBD.Set.PresetQuietDesc>Normal wird Niedrig, Niedrig wird Stumm (Bank und Heilung bleiben Niedrig). Überfälle schreien trotzdem.</JBD.Set.PresetQuietDesc>
+  <JBD.Set.PresetVanillaDesc>Alles wie im Grundspiel. Dispatch führt nur den Verlauf. Für Puristen und Fehlersuche.</JBD.Set.PresetVanillaDesc>
+  <JBD.Set.PresetVerboseDesc>Alles mindestens Normal, nichts gebündelt. Du wolltest es so.</JBD.Set.PresetVerboseDesc>
+  <JBD.Set.Presets>Voreinstellung</JBD.Set.Presets>
+  <JBD.Set.RailMax>Leiste höchstens {0} der Bildschirmhöhe</JBD.Set.RailMax>
+  <JBD.Set.Reset>Zurücksetzen</JBD.Set.Reset>
+  <JBD.Set.Sound>Ton</JBD.Set.Sound>
+  <JBD.Set.Test>Testmitteilungen senden</JBD.Set.Test>
+  <JBD.Set.Toast>Anzeigedauer normaler Briefe: {0} s</JBD.Set.Toast>
+  <JBD.Set.Volume>Lautstärke der Töne: {0}</JBD.Set.Volume>
+  <JBD.Source.Unknown>unbekannt</JBD.Source.Unknown>
+  <JBD.Test.CriticalLabel>Test: kritisch</JBD.Test.CriticalLabel>
+  <JBD.Test.CriticalText>So würde sich ein Überfall anfühlen. Das hier ist keiner. Vermutlich.</JBD.Test.CriticalText>
+  <JBD.Test.LowLabel>Test: niedrig</JBD.Test.LowLabel>
+  <JBD.Test.LowText>Direkt in den Zähler. Ohne Getöse.</JBD.Test.LowText>
+  <JBD.Test.Message>Testmeldung {0}</JBD.Test.Message>
+  <JBD.Test.NormalLabel>Test: normal</JBD.Test.NormalLabel>
+  <JBD.Test.NormalText>Kurz sichtbar, dann wandert es in seine Kachel.</JBD.Test.NormalText>
+  <JBD.Tier.Critical>Kritisch</JBD.Tier.Critical>
+  <JBD.Tier.Important>Wichtig</JBD.Tier.Important>
+  <JBD.Tier.Low>Niedrig</JBD.Tier.Low>
+  <JBD.Tier.Muted>Stumm</JBD.Tier.Muted>
+  <JBD.Tier.Normal>Normal</JBD.Tier.Normal>
+</LanguageData>

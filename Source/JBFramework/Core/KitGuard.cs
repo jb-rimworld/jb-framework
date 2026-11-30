@@ -71,7 +71,7 @@ namespace JBFramework
                 try
                 {
                     if (Current.Game != null)
-                        Find.LetterStack.ReceiveLetter(
+                        using (KitDispatchHost.GuardTag()) Find.LetterStack.ReceiveLetter(
                             KitText.K("Guard.PausedTitle", "{0}: feature paused", k.Name),
                             KitText.K("Guard.PausedText", "A part of {0} ran into repeated errors and paused itself so your game keeps running.\n\n{1}\n\nYou can resume it in Mod settings → {0} (Resume button on the Overview page). Details are in {2}.",
                                 k.Name, reason, k.Log.FileName),

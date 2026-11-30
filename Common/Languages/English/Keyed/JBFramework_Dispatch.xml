@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- JB Framework: the section and page that host Dispatch. Fallbacks in code (Source/JBFramework/Dispatch/KitDispatchHost.cs) are identical. -->
+<LanguageData>
+  <JBF.Section.dispatch>Dispatch (notification center)</JBF.Section.dispatch>
+  <JBF.Section.dispatch.Desc>Sorts, counts and folds letters and messages of every mod; raids, deaths, traders and quests stay loud. Off = everything exactly like vanilla.</JBF.Section.dispatch.Desc>
+  <JBF.Page.dispatch>Dispatch</JBF.Page.dispatch>
+</LanguageData>

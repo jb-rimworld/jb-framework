@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- JB Framework: the section and page that host Dispatch. Fallbacks in code (Source/JBFramework/Dispatch/KitDispatchHost.cs) are identical. -->
+<LanguageData>
+  <JBF.Section.dispatch>Dispatch (Mitteilungszentrale)</JBF.Section.dispatch>
+  <JBF.Section.dispatch.Desc>Sortiert, zählt und bündelt Briefe und Meldungen aller Mods; Überfälle, Todesfälle, Händler und Aufträge bleiben laut. Aus = alles genau wie im Grundspiel.</JBF.Section.dispatch.Desc>
+  <JBF.Page.dispatch>Dispatch</JBF.Page.dispatch>
+</LanguageData>

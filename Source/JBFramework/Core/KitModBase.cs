@@ -125,6 +125,7 @@ namespace JBFramework
                 "Shows the technical settings that most players never need, in every JB settings window.").InGroup(Framework.PrefsCategory).AsGlobal();
             r.Bool(KitMod.Core, Framework.WelcomeCardsKey, true, "Show welcome cards",
                 "A small card with presets and a link to the settings, once per new colony (and once when a mod joins a save), for every JB mod that has one.").InGroup(Framework.PrefsCategory).AsGlobal();
+            KitDispatchHost.Register(r);   // Dispatch, the notification center (engine in JBDispatch.dll)
         }
 
         /// <summary>One line per mod that uses the framework.</summary>

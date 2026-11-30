@@ -19,7 +19,7 @@
     <JBFrameworkAssemblyName>JBFramework</JBFrameworkAssemblyName>
     <JBFrameworkNamespace>JBFramework</JBFrameworkNamespace>
     <JBFrameworkVersion>1.2.0</JBFrameworkVersion>
-    <JBFrameworkApiLevel>3</JBFrameworkApiLevel>
+    <JBFrameworkApiLevel>4</JBFrameworkApiLevel>
     <JBFrameworkAuthor>Julius Berger</JBFrameworkAuthor>
   </PropertyGroup>
 </Project>

@@ -1,0 +1,83 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Dispatch (notification center engine, JBDispatch.dll). English fallbacks in code are identical; keep both in sync. -->
+<LanguageData>
+  <JBD.Ago.Days>{0} d ago</JBD.Ago.Days>
+  <JBD.Ago.Hours>{0} h ago</JBD.Ago.Hours>
+  <JBD.Ago.Now>just now</JBD.Ago.Now>
+  <JBD.Cat.bank>Silverline</JBD.Cat.bank>
+  <JBD.Cat.colonists>Colonists</JBD.Cat.colonists>
+  <JBD.Cat.deaths>Deaths</JBD.Cat.deaths>
+  <JBD.Cat.devil>Devil &amp; Angel</JBD.Cat.devil>
+  <JBD.Cat.events>Events</JBD.Cat.events>
+  <JBD.Cat.healing>Healing</JBD.Cat.healing>
+  <JBD.Cat.health>Health</JBD.Cat.health>
+  <JBD.Cat.hospital>RimWard</JBD.Cat.hospital>
+  <JBD.Cat.hospitality>Hearth &amp; Harbor</JBD.Cat.hospitality>
+  <JBD.Cat.mods>Other mods</JBD.Cat.mods>
+  <JBD.Cat.other>Other</JBD.Cat.other>
+  <JBD.Cat.quests>Quests</JBD.Cat.quests>
+  <JBD.Cat.research>Research</JBD.Cat.research>
+  <JBD.Cat.system>System</JBD.Cat.system>
+  <JBD.Cat.threats>Threats</JBD.Cat.threats>
+  <JBD.Cat.trade>Trade &amp; visitors</JBD.Cat.trade>
+  <JBD.Focus.Summary>While you were busy: {0} new</JBD.Focus.Summary>
+  <JBD.Fold.Line>{0}: {1} new (latest: {2})</JBD.Fold.Line>
+  <JBD.Menu.FocusOff>Focus mode off</JBD.Menu.FocusOff>
+  <JBD.Menu.FocusOn>Focus mode on</JBD.Menu.FocusOn>
+  <JBD.Menu.MarkAllRead>Mark all read</JBD.Menu.MarkAllRead>
+  <JBD.Menu.MuteKind>Mute this kind ({0})</JBD.Menu.MuteKind>
+  <JBD.Menu.Settings>Category settings</JBD.Menu.Settings>
+  <JBD.Menu.Snooze1d>Snooze 1 day</JBD.Menu.Snooze1d>
+  <JBD.Menu.Snooze1h>Snooze 1 hour</JBD.Menu.Snooze1h>
+  <JBD.Menu.SnoozeSession>Snooze until restart</JBD.Menu.SnoozeSession>
+  <JBD.Menu.Wake>Wake up</JBD.Menu.Wake>
+  <JBD.Mode.Badge>Badge only</JBD.Mode.Badge>
+  <JBD.Mode.Fold>Fold</JBD.Mode.Fold>
+  <JBD.Mode.Mute>Mute</JBD.Mode.Mute>
+  <JBD.Mode.Show>Show</JBD.Mode.Show>
+  <JBD.Paused.Text>Dispatch ran into repeated errors and stepped aside, so your letters and messages work like vanilla again until the next start.\n\n{0}\n\nDetails are in Config/JBDispatch.log.</JBD.Paused.Text>
+  <JBD.Paused.Title>Dispatch: paused</JBD.Paused.Title>
+  <JBD.Preset.Balanced>Balanced</JBD.Preset.Balanced>
+  <JBD.Preset.Quiet>Quiet</JBD.Preset.Quiet>
+  <JBD.Preset.Vanilla>Vanilla</JBD.Preset.Vanilla>
+  <JBD.Preset.Verbose>Verbose</JBD.Preset.Verbose>
+  <JBD.Rail.ButtonTip>Dispatch: {0} unread. Click: open. Right click: mark all read.</JBD.Rail.ButtonTip>
+  <JBD.Rail.Empty>Nothing here. Enjoy it while it lasts.</JBD.Rail.Empty>
+  <JBD.Rail.More>+{0} more</JBD.Rail.More>
+  <JBD.Rail.PillTip>Click: open. Right click: mark read. Shift + right click: snooze, mute, settings.</JBD.Rail.PillTip>
+  <JBD.Set.AutoFocus>Focus mode switches itself on during a major threat</JBD.Set.AutoFocus>
+  <JBD.Set.Categories>Categories</JBD.Set.Categories>
+  <JBD.Set.CategoriesDesc>Click tier or message mode to change it. (min.) means: this category cannot go below Important, because it may cost you a colonist.</JBD.Set.CategoriesDesc>
+  <JBD.Set.ClassicRail>Classic letter column (no rail; Dispatch still sorts and folds)</JBD.Set.ClassicRail>
+  <JBD.Set.Cooldown>Ping cooldown per category: {0} s</JBD.Set.Cooldown>
+  <JBD.Set.Dnd>Do not disturb (no pings below Important)</JBD.Set.Dnd>
+  <JBD.Set.General>Rail, focus and sound</JBD.Set.General>
+  <JBD.Set.Kinds>Your rules for single kinds</JBD.Set.Kinds>
+  <JBD.Set.KindsNone>None yet. Use the bell on an item to set one.</JBD.Set.KindsNone>
+  <JBD.Set.Locked>(min.)</JBD.Set.Locked>
+  <JBD.Set.Pause>Pause</JBD.Set.Pause>
+  <JBD.Set.PresetBalancedDesc>Important things stay loud, the rest is sorted, counted and folded. The default.</JBD.Set.PresetBalancedDesc>
+  <JBD.Set.PresetQuietDesc>Normal becomes Low, Low becomes Muted (bank and healing stay Low). Raids still shout.</JBD.Set.PresetQuietDesc>
+  <JBD.Set.PresetVanillaDesc>Everything like vanilla. Dispatch only keeps the history. For purists and bug hunts.</JBD.Set.PresetVanillaDesc>
+  <JBD.Set.PresetVerboseDesc>Everything at Normal or louder, no folding. You asked for it.</JBD.Set.PresetVerboseDesc>
+  <JBD.Set.Presets>Preset</JBD.Set.Presets>
+  <JBD.Set.RailMax>Rail height at most {0} of the screen</JBD.Set.RailMax>
+  <JBD.Set.Reset>Reset</JBD.Set.Reset>
+  <JBD.Set.Sound>Ping</JBD.Set.Sound>
+  <JBD.Set.Test>Send test notifications</JBD.Set.Test>
+  <JBD.Set.Toast>Toast time of Normal letters: {0} s</JBD.Set.Toast>
+  <JBD.Set.Volume>Ping volume: {0}</JBD.Set.Volume>
+  <JBD.Source.Unknown>unknown</JBD.Source.Unknown>
+  <JBD.Test.CriticalLabel>Test: critical</JBD.Test.CriticalLabel>
+  <JBD.Test.CriticalText>This is how a raid would feel. It is not one. Probably.</JBD.Test.CriticalText>
+  <JBD.Test.LowLabel>Test: low</JBD.Test.LowLabel>
+  <JBD.Test.LowText>Straight into the badge. No fuss.</JBD.Test.LowText>
+  <JBD.Test.Message>Test message {0}</JBD.Test.Message>
+  <JBD.Test.NormalLabel>Test: normal</JBD.Test.NormalLabel>
+  <JBD.Test.NormalText>A toast. It docks in a few seconds.</JBD.Test.NormalText>
+  <JBD.Tier.Critical>Critical</JBD.Tier.Critical>
+  <JBD.Tier.Important>Important</JBD.Tier.Important>
+  <JBD.Tier.Low>Low</JBD.Tier.Low>
+  <JBD.Tier.Muted>Muted</JBD.Tier.Muted>
+  <JBD.Tier.Normal>Normal</JBD.Tier.Normal>
+</LanguageData>
