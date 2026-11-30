@@ -141,6 +141,44 @@ namespace JBDispatch
             if (switched && w != null && DispatchSettings.Current.drawerClosesOnJump) w.Close(false);
         }
 
+        /// <summary>
+        /// The prefix every entry of a bundle shares, up to and including its last ": " ("Research finished: "), or "" when they share
+        /// none. Inside an expanded bundle the rows show only what follows it, so names stop truncating.
+        /// </summary>
+        public static string CommonPrefix(List<DispatchChild> children)
+        {
+            if (children == null || children.Count < 2) return "";
+            string first = children[0].Label ?? "";
+            int len = first.Length;
+            for (int i = 1; i < children.Count && len > 0; i++)
+            {
+                string l = children[i].Label ?? "";
+                int n = Math.Min(len, l.Length), k = 0;
+                while (k < n && l[k] == first[k]) k++;
+                len = k;
+            }
+            int cut = first.LastIndexOf(": ", Math.Max(0, len - 1), StringComparison.Ordinal);
+            if (len < 2 || cut < 0 || cut + 2 > len) return "";
+            return first.Substring(0, cut + 2);
+        }
+
+        /// <summary>The label of a bundle entry without the bundle's common prefix (never empty).</summary>
+        public static string ChildLabel(DispatchChild c, string prefix)
+        {
+            string l = c?.Label ?? "";
+            if (!string.IsNullOrEmpty(prefix) && l.Length > prefix.Length && l.StartsWith(prefix, StringComparison.Ordinal)) return l.Substring(prefix.Length);
+            return l;
+        }
+
+        /// <summary>Does any entry of the bundle carry another time than the item's header ("just now" everywhere = no time column)?</summary>
+        public static bool ChildTimesDiffer(DispatchItem it)
+        {
+            if (it?.Children == null) return false;
+            string head = DispatchText.Ago(it.Tick);
+            foreach (var c in it.Children) if (DispatchText.Ago(c.Tick) != head) return true;
+            return false;
+        }
+
         /// <summary>Plain-text body of an item for the expanded card (letters: their text; bundles: their entries elsewhere).</summary>
         public static string Body(DispatchItem it)
         {

@@ -25,10 +25,37 @@ namespace JBDispatch
         /// <summary>Preferred width.</summary>
         public const float Width = 360f;
 
-        /// <summary>The current filter: <see cref="All"/>, <see cref="Unread"/>, <see cref="ImportantOnly"/> or a category key.</summary>
-        public string Filter = All;
-        /// <summary>Search text (label and text, case-insensitive).</summary>
-        public string Search = "";
+        string category;               // null = every category
+        string status = All;           // All, Unread or ImportantOnly (combines with the category)
+
+        /// <summary>
+        /// The current filter: a category key when the drawer shows one category (the status chips then filter inside it), else
+        /// <see cref="All"/>, <see cref="Unread"/> or <see cref="ImportantOnly"/>. Setting a category resets the status to All.
+        /// </summary>
+        public string Filter
+        {
+            get => category ?? status;
+            set
+            {
+                if (string.IsNullOrEmpty(value) || value == All) { category = null; status = All; }
+                else if (value == Unread || value == ImportantOnly) { category = null; status = value; }
+                else { category = value; status = All; }
+            }
+        }
+        /// <summary>The category the drawer shows, or null for all.</summary>
+        public string Category => category;
+        /// <summary>The status chip: <see cref="All"/>, <see cref="Unread"/> or <see cref="ImportantOnly"/>.</summary>
+        public string Status { get => status; set => status = value == Unread || value == ImportantOnly ? value : All; }
+
+        readonly QuickSearchWidget search = new QuickSearchWidget();
+        /// <summary>Search text (label, source and text, case-insensitive). The field is a vanilla quick search: while it has focus, game hotkeys and camera keys stay quiet, and Escape leaves the field before it closes the drawer.</summary>
+        public string Search { get => search.filter.Text ?? ""; set => search.filter.Text = value ?? ""; }
+        /// <inheritdoc />
+        public override QuickSearchWidget CommonSearchWidget => search;
+        /// <summary>The search field has keyboard focus.</summary>
+        public bool SearchFocused => search.CurrentlyFocused();
+        /// <summary>Gives the search field keyboard focus (tests, and a click into it).</summary>
+        public void FocusSearch() => search.Focus();
         readonly HashSet<int> expanded = new HashSet<int>();
         Vector2 scroll;
         static int closedFrame = -10; static string closedFilter;
@@ -97,15 +124,35 @@ namespace JBDispatch
         /// <inheritdoc />
         public override Vector2 InitialSize => DockRect().size;
 
-        /// <summary>Docked left of the rail, from near the top of the screen down to the top of the time controls.</summary>
+        /// <summary>Gap the drawer keeps above the pinned lane (its tiles and their text labels).</summary>
+        public const float LaneGap = 24f;
+        /// <summary>The drawer ends above the pinned lane while it keeps at least this height; below that it moves left of the lane's labels.</summary>
+        public const float MinHeight = 320f;
+
+        /// <summary>
+        /// Docked left of the rail, from near the top of the screen down to the top of the time controls; it never covers the pinned
+        /// lane, its text labels or the vanilla alerts column: it ends <see cref="LaneGap"/> above the lane (or, on a short screen, moves
+        /// left of the lane's widest label) and stays left of the alerts while any alert shows.
+        /// </summary>
         public static Rect DockRect()
         {
-            float w = Mathf.Min(Width, UI.screenWidth * 0.42f);
-            float right = (DispatchRail.LastFrame >= 0 && DispatchRail.LastRailLeft > 0f ? DispatchRail.LastRailLeft : UI.screenWidth - DispatchRail.RightMargin - DispatchRail.PillW - 4f) - 10f;
-            float bottom = DispatchRail.LastFrame >= 0 && DispatchRail.LastBaseY > 200f ? DispatchRail.LastBaseY : UI.screenHeight - 200f;
+            bool rail = DispatchRail.LastFrame >= 0;
+            float right = (rail && DispatchRail.LastRailLeft > 0f ? DispatchRail.LastRailLeft : UI.screenWidth - DispatchRail.RightMargin - DispatchRail.PillW - 4f) - 10f;
+            float bottom = rail && DispatchRail.LastBaseY > 200f ? DispatchRail.LastBaseY : UI.screenHeight - 200f;
             bottom = Mathf.Min(bottom, UI.screenHeight - 40f);
             float top = 10f;
-            return new Rect(right - w, top, w, Mathf.Max(240f, bottom - top));
+            float alerts = 0f;
+            try { alerts = Find.Alerts?.AlertsHeight ?? 0f; } catch { }
+            if (alerts > 0f) right = Mathf.Min(right, UI.screenWidth - Alert.Width - 10f);
+            var lane = rail ? DispatchRail.LastLaneRect : default;
+            if (lane.height > 0f)
+            {
+                float above = lane.y - LaneGap;
+                if (above - top >= MinHeight) bottom = Mathf.Min(bottom, above);
+                else right = Mathf.Min(right, lane.x - 10f);
+            }
+            float w = Mathf.Min(Width, UI.screenWidth * 0.42f, right - 8f);
+            return new Rect(right - w, top, w, Mathf.Max(200f, bottom - top));
         }
 
         /// <inheritdoc />
@@ -133,42 +180,40 @@ namespace JBDispatch
         public static int LastCards;
 
         // ============================================================================================================ cache
-        int listVersion = int.MinValue; string listFilter, listSearch;
+        int listVersion = int.MinValue; string listCat, listStatus, listSearch;
         readonly List<DispatchItem> list = new List<DispatchItem>();
-        readonly List<(string key, Texture2D icon, string label, int n)> chips = new List<(string, Texture2D, string, int)>();
-        int chipsVersion = int.MinValue;
+        int countVersion = int.MinValue; string countCat;
         int nAll, nUnread, nImportant;
+        /// <summary>The "Unread" chip's number in the last draw (inside the chosen category, if any).</summary>
+        public int UnreadCount => nUnread;
+        string chipAll, chipUnread, chipImportant;
 
         void Refresh()
         {
             int v = DispatchView.Version;
-            if (v != chipsVersion)
+            if (v != countVersion || countCat != category)
             {
-                chipsVersion = v;
-                var items = DispatchView.Items(null);
+                countVersion = v; countCat = category;
+                var items = DispatchView.Items(category);
                 nAll = items.Count; nUnread = 0; nImportant = 0;
-                var perCat = new Dictionary<string, int>();
-                var unreadCat = new Dictionary<string, int>();
                 foreach (var it in items)
                 {
                     if (!it.Read) nUnread++;
                     if (it.Tier <= DispatchTier.Important) nImportant++;
-                    perCat[it.Category] = (perCat.TryGetValue(it.Category, out int a) ? a : 0) + 1;
-                    if (!it.Read) unreadCat[it.Category] = (unreadCat.TryGetValue(it.Category, out int b) ? b : 0) + 1;
                 }
-                chips.Clear();
-                foreach (var c in DispatchCategories.All)
-                    if (perCat.ContainsKey(c.Key) || c.Key == Filter)
-                        chips.Add((c.Key, c.Icon, unreadCat.TryGetValue(c.Key, out int u) && u > 0 ? DispatchStyle.Count(u) : null, u));
+                chipAll = DispatchText.T("JBD.UI.ChipAll", "All") + " " + nAll;
+                chipUnread = DispatchText.T("JBD.UI.ChipUnread", "Unread") + " " + nUnread;
+                chipImportant = DispatchText.T("JBD.UI.ChipImportant", "Important") + " " + nImportant;
             }
-            if (v == listVersion && listFilter == Filter && listSearch == Search) return;
-            listVersion = v; listFilter = Filter; listSearch = Search;
+            string sq = Search;
+            if (v == listVersion && listCat == category && listStatus == status && listSearch == sq) return;
+            listVersion = v; listCat = category; listStatus = status; listSearch = sq;
             list.Clear();
-            string q = string.IsNullOrWhiteSpace(Search) ? null : Search.Trim();
-            foreach (var it in DispatchView.Items(Filter == All || Filter == Unread || Filter == ImportantOnly ? null : Filter))
+            string q = string.IsNullOrWhiteSpace(sq) ? null : sq.Trim();
+            foreach (var it in DispatchView.Items(category))
             {
-                if (Filter == Unread && it.Read) continue;
-                if (Filter == ImportantOnly && it.Tier > DispatchTier.Important) continue;
+                if (status == Unread && it.Read) continue;
+                if (status == ImportantOnly && it.Tier > DispatchTier.Important) continue;
                 if (q != null && !Matches(it, q)) continue;
                 list.Add(it);
             }
@@ -187,23 +232,33 @@ namespace JBDispatch
         // ============================================================================================================ draw
         const float Pad = 10f;
         const float CardH = 44f;
+        const float TitleH = 30f, ChipRowY = Pad + 36f, ChipH = 26f, SearchY = ChipRowY + ChipH + 8f, SearchH = 26f;
+
+        /// <summary>The search field's rect in window coordinates (the window draws the quick search widget there, before the contents).</summary>
+        Rect SearchRect(float width)
+        {
+            float w = width - 2f * Pad;
+            float mw = DispatchStyle.ButtonWidth(DispatchText.T("JBD.UI.MarkAllRead", "Mark all read"), GameFont.Tiny);
+            float hw = DispatchStyle.ButtonWidth(DispatchText.T("JBD.UI.History", "History"), GameFont.Tiny);
+            return new Rect(Pad, SearchY, w - mw - hw - 10f, SearchH);
+        }
+
+        /// <inheritdoc />
+        protected override Rect QuickSearchWidgetRect(Rect winRect, Rect inRect) => SearchRect(winRect.width);
 
         /// <inheritdoc />
         public override void DoWindowContents(Rect inRect)
         {
             if (Current.ProgramState != ProgramState.Playing) { Close(false); return; }
             var dock = DockRect();
-            if (Mathf.Abs(dock.x - windowRect.x) > 0.5f || Mathf.Abs(dock.height - windowRect.height) > 0.5f) windowRect = dock;
+            if (Mathf.Abs(dock.x - windowRect.x) > 0.5f || Mathf.Abs(dock.y - windowRect.y) > 0.5f || Mathf.Abs(dock.width - windowRect.width) > 0.5f || Mathf.Abs(dock.height - windowRect.height) > 0.5f) windowRect = dock;
             Refresh();
             var acc = DispatchStyle.Accent;
             float w = inRect.width - 2f * Pad;
             float y = Pad;
 
-            // ---- title row
-            LastHeader = new Rect(Pad, y, w, 30f);
-            DispatchStyle.Icon(new Rect(Pad, y + 3f, 24f, 24f), DispatchStyle.Logo, Color.white);
-            string title = DispatchText.T("JBD.UI.Title", "Dispatch");
-            DispatchStyle.Label(new Rect(Pad + 30f, y, 160f, 30f), title, Color.white, GameFont.Medium, TextAnchor.MiddleLeft);
+            // ---- title row: logo, title (or the category chip when the drawer shows one category), focus, gear, close
+            LastHeader = new Rect(Pad, y, w, TitleH);
             float bx = inRect.width - Pad - 24f;
             if (DispatchStyle.IconButton(new Rect(bx, y + 3f, 24f, 24f), DispatchStyle.Close, DispatchStyle.TextDim, DispatchText.T("JBD.UI.CloseTip", "Close (Escape)"))) { Close(); return; }
             bx -= 30f;
@@ -216,28 +271,53 @@ namespace JBDispatch
                 : DispatchText.T("JBD.UI.FocusOffTip", "Focus mode: only Critical and Important get through, the rest waits quietly. Click: on.");
             if (focus) DispatchStyle.Rounded(new Rect(bx - 2f, y + 1f, 28f, 28f), new Color(acc.r, acc.g, acc.b, 0.25f), 6f);
             if (DispatchStyle.IconButton(new Rect(bx, y + 3f, 24f, 24f), DispatchStyle.Focus, focus ? acc : DispatchStyle.TextDim, ftip)) DispatchView.ToggleFocus();
-            bx -= 30f;
-            y += 36f;
+            float titleRight = bx - 8f;
+            DispatchStyle.Icon(new Rect(Pad, y + 3f, 24f, 24f), DispatchStyle.Logo, Color.white);
+            var cat = category != null ? DispatchCategories.Get(category) : null;
+            if (category != null)
+            {
+                // the active category as one removable chip (the rail filters by category; no chip rows here)
+                string cl = cat?.Label ?? category;
+                float maxW = titleRight - (Pad + 30f);
+                float cw = Mathf.Min(maxW, DispatchStyle.ChipWidth(cat?.Icon, cl) + 22f);
+                var cr = new Rect(Pad + 30f, y + 2f, cw, ChipH);
+                DispatchStyle.Rounded(cr, new Color(acc.r, acc.g, acc.b, Mouse.IsOver(cr) ? 0.38f : 0.26f), ChipH / 2f);
+                float ix = cr.x + 8f;
+                if (cat?.Icon != null) { DispatchStyle.Icon(new Rect(ix, cr.y + 4f, 18f, 18f), cat.Icon, Color.white); ix += 22f; }
+                DispatchStyle.Label(new Rect(ix, cr.y, cr.xMax - ix - 22f, ChipH), DispatchStyle.Fit(cl, cr.xMax - ix - 22f, GameFont.Small), Color.white, GameFont.Small, TextAnchor.MiddleLeft);
+                DispatchStyle.Icon(new Rect(cr.xMax - 20f, cr.y + 6f, 14f, 14f), DispatchStyle.Close, Color.white);
+                if (Mouse.IsOver(cr)) TooltipHandler.TipRegion(cr, DispatchText.T("JBD.UI.ClearCategoryTip", "Showing only {0}. Click: show every category.", cl));
+                if (Widgets.ButtonInvisible(cr)) { category = null; scroll = Vector2.zero; SoundDefOf.Click.PlayOneShotOnCamera(); }
+            }
+            else DispatchStyle.Label(new Rect(Pad + 30f, y, titleRight - Pad - 30f, TitleH), DispatchText.T("JBD.UI.Title", "Dispatch"), Color.white, GameFont.Medium, TextAnchor.MiddleLeft);
 
-            // ---- chips (wrap)
-            y = DrawChips(y, w);
+            // ---- one status row: All, Unread, Important (inside the category, if one is chosen)
+            y = ChipRowY;
+            float x = Pad;
+            foreach (var (key, label) in new[] { (All, chipAll), (Unread, chipUnread), (ImportantOnly, chipImportant) })
+            {
+                float cw = DispatchStyle.ChipWidth(null, label);
+                if (DispatchStyle.Chip(new Rect(x, y, cw, ChipH), null, label, status == key, null)) { status = key; scroll = Vector2.zero; }
+                x += cw + 5f;
+            }
 
-            // ---- search + mark all read
+            // ---- search (drawn by the window as a vanilla quick search) + mark all read + history
+            var sr = SearchRect(inRect.width);
+            y = sr.y;
+            if (string.IsNullOrEmpty(Search) && !search.CurrentlyFocused() && Event.current.type == EventType.Repaint)
+                DispatchStyle.Label(new Rect(sr.x + 30f, sr.y, sr.width - 34f, sr.height), DispatchText.T("JBD.UI.Search", "Search…"), DispatchStyle.TextFaint, GameFont.Small, TextAnchor.MiddleLeft);
             string mark = DispatchText.T("JBD.UI.MarkAllRead", "Mark all read");
             string hist = DispatchText.T("JBD.UI.History", "History");
             float mw = DispatchStyle.ButtonWidth(mark, GameFont.Tiny), hw = DispatchStyle.ButtonWidth(hist, GameFont.Tiny);
-            var sr = new Rect(Pad, y, w - mw - hw - 10f, 26f);
-            Search = SearchField(sr, Search);
-            if (DispatchStyle.Button(new Rect(sr.xMax + 5f, y, mw, 26f), mark, GameFont.Tiny))
+            if (DispatchStyle.Button(new Rect(sr.xMax + 5f, y, mw, SearchH), mark, GameFont.Tiny))
             {
-                DispatchView.MarkRead(Filter == All || Filter == Unread || Filter == ImportantOnly ? null : Filter);
+                DispatchView.MarkRead(category);
                 SoundDefOf.Click.PlayOneShotOnCamera();
             }
-            var hr = new Rect(sr.xMax + 10f + mw, y, hw, 26f);
-            if (DispatchStyle.Button(hr, hist, GameFont.Tiny))
-                DispatchHistoryWindow.Open(Filter == All || Filter == Unread || Filter == ImportantOnly ? null : Filter);
+            var hr = new Rect(sr.xMax + 10f + mw, y, hw, SearchH);
+            if (DispatchStyle.Button(hr, hist, GameFont.Tiny)) DispatchHistoryWindow.Open(category);
             if (Mouse.IsOver(hr)) TooltipHandler.TipRegion(hr, DispatchText.T("JBD.UI.HistoryTip", "Full history (big window with filters)"));
-            y += 32f;
+            y += SearchH + 6f;
             DispatchStyle.Box(new Rect(Pad, y, w, 1f), DispatchStyle.Line);
             y += 4f;
 
@@ -252,46 +332,6 @@ namespace JBDispatch
             if (toast) DispatchUndo.Draw(new Rect(Pad, inRect.height - Pad - 36f, w, 36f));
             else if (footer > 0f)
                 DispatchStyle.Label(new Rect(Pad, inRect.height - Pad - 24f, w, 24f), DispatchText.T("JBD.UI.FocusWaiting", "Focus mode: {0} new wait quietly.", DispatchStore.FocusNewCount), acc, GameFont.Tiny, TextAnchor.MiddleLeft);
-        }
-
-        float DrawChips(float y, float w)
-        {
-            float x = Pad, h = 26f, gap = 5f;
-            void Place(float cw) { if (x + cw > Pad + w + 0.5f && x > Pad) { x = Pad; y += h + gap; } }
-            string a = DispatchText.T("JBD.UI.ChipAll", "All") + " " + nAll;
-            string u = DispatchText.T("JBD.UI.ChipUnread", "Unread") + " " + nUnread;
-            string im = DispatchText.T("JBD.UI.ChipImportant", "Important") + " " + nImportant;
-            foreach (var (key, label) in new[] { (All, a), (Unread, u), (ImportantOnly, im) })
-            {
-                float cw = DispatchStyle.ChipWidth(null, label);
-                Place(cw);
-                if (DispatchStyle.Chip(new Rect(x, y, cw, h), null, label, Filter == key, null)) { Filter = key; scroll = Vector2.zero; }
-                x += cw + gap;
-            }
-            foreach (var c in chips)
-            {
-                float cw = DispatchStyle.ChipWidth(c.icon, c.label);
-                Place(cw);
-                var cat = DispatchCategories.Get(c.key);
-                if (DispatchStyle.Chip(new Rect(x, y, cw, h), c.icon, c.label, Filter == c.key, cat?.Label + (c.n > 0 ? ": " + DispatchText.T("JBD.UI.NUnread", "{0} unread", c.n) : "")))
-                { Filter = Filter == c.key ? All : c.key; scroll = Vector2.zero; }
-                x += cw + gap;
-            }
-            return y + h + 8f;
-        }
-
-        internal static string SearchField(Rect r, string value)
-        {
-            DispatchStyle.Rounded(r, new Color(0f, 0f, 0f, 0.35f), 5f);
-            var ir = new Rect(r.x + 4f, r.y, r.width - 4f, r.height);
-            string nv = Widgets.TextField(ir, value ?? "");
-            if (string.IsNullOrEmpty(nv) && Event.current.type == EventType.Repaint)
-                DispatchStyle.Label(new Rect(ir.x + 6f, r.y, ir.width - 30f, r.height), DispatchText.T("JBD.UI.Search", "Search…"), DispatchStyle.TextFaint, GameFont.Small, TextAnchor.MiddleLeft);
-            if (!string.IsNullOrEmpty(nv))
-            {
-                if (DispatchStyle.IconButton(new Rect(r.xMax - 22f, r.y + (r.height - 16f) / 2f, 16f, 16f), DispatchStyle.Close, DispatchStyle.TextFaint, null)) nv = "";
-            }
-            return nv;
         }
 
         readonly Dictionary<int, (float w, int v, float h)> heights = new Dictionary<int, (float, int, float)>();
@@ -407,14 +447,21 @@ namespace JBDispatch
             {
                 DispatchStyle.Box(new Rect(r.x + 12f, y + 2f, w, 1f), DispatchStyle.Line);
                 y += 6f;
+                string prefix = DispatchUi.CommonPrefix(it.Children);
+                bool times = DispatchUi.ChildTimesDiffer(it);
+                float lx = times ? 74f : 4f;
                 for (int i = it.Children.Count - 1; i >= 0; i--)
                 {
                     var c = it.Children[i];
                     var row = new Rect(r.x + 12f, y, w, 22f);
                     if (Mouse.IsOver(row)) DispatchStyle.Box(row, DispatchStyle.RowHover);
-                    DispatchStyle.Label(new Rect(row.x + 2f, row.y, 70f, 22f), DispatchText.Ago(c.Tick), DispatchStyle.TextFaint, GameFont.Tiny, TextAnchor.MiddleLeft);
+                    if (times) DispatchStyle.Label(new Rect(row.x + 2f, row.y, 70f, 22f), DispatchText.Ago(c.Tick), DispatchStyle.TextFaint, GameFont.Tiny, TextAnchor.MiddleLeft);
                     bool cj = c.Targets != null && c.Targets.IsValid;
-                    DispatchStyle.Label(new Rect(row.x + 74f, row.y, row.width - 74f - (cj ? 24f : 0f), 22f), DispatchStyle.Fit(c.Label, row.width - 78f - (cj ? 24f : 0f), GameFont.Small), DispatchStyle.TextDim, GameFont.Small, TextAnchor.MiddleLeft);
+                    float lw = row.width - lx - (cj ? 24f : 0f);
+                    string cl = DispatchUi.ChildLabel(c, prefix);
+                    string fit = DispatchStyle.Fit(cl, lw - 4f, GameFont.Small);
+                    DispatchStyle.Label(new Rect(row.x + lx, row.y, lw, 22f), fit, DispatchStyle.TextDim, GameFont.Small, TextAnchor.MiddleLeft);
+                    if (!ReferenceEquals(fit, cl) && fit != cl && Mouse.IsOver(row)) TooltipHandler.TipRegion(row, c.Label);
                     if (cj && DispatchStyle.IconButton(new Rect(row.xMax - 20f, row.y + 3f, 16f, 16f), DispatchStyle.Jump, DispatchStyle.TextFaint, DispatchText.T("JBD.UI.JumpTip", "Jump there")))
                     {
                         Map before = Find.CurrentMap; bool world = RimWorld.Planet.WorldRendererUtility.WorldSelected;

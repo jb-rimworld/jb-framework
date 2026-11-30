@@ -17,8 +17,15 @@ namespace JBDispatch
     {
         /// <summary>Sidebar selection: null = all, ":unread", a category key, or "mod:&lt;packageId&gt;".</summary>
         public string Selection;
-        /// <summary>Text filter.</summary>
-        public string Search = "";
+        readonly QuickSearchWidget search = new QuickSearchWidget();
+        /// <summary>Text filter. The field is a vanilla quick search: while it has focus, game hotkeys and camera keys stay quiet, and Escape leaves the field before it closes the window.</summary>
+        public string Search { get => search.filter.Text ?? ""; set => search.filter.Text = value ?? ""; }
+        /// <inheritdoc />
+        public override QuickSearchWidget CommonSearchWidget => search;
+        /// <summary>The search field has keyboard focus.</summary>
+        public bool SearchFocused => search.CurrentlyFocused();
+        /// <summary>Gives the search field keyboard focus.</summary>
+        public void FocusSearch() => search.Focus();
         /// <summary>Only unread items.</summary>
         public bool UnreadOnly;
         /// <summary>Tier filter: -1 = all, else the highest tier number shown (0 = Critical only, 1 = Important and louder …).</summary>
@@ -36,7 +43,7 @@ namespace JBDispatch
             absorbInputAroundWindow = false;
             closeOnClickedOutside = false;
             closeOnCancel = true;
-            doCloseX = true;
+            doCloseX = false;   // our own close button sits in the header row
             doCloseButton = false;
             draggable = true;
             resizeable = true;
@@ -64,6 +71,38 @@ namespace JBDispatch
         /// <summary>Panes of the last draw (window coordinates), for tests.</summary>
         public Rect LastSide, LastList, LastDetail, LastFilters;
 
+        // ============================================================================================================ header layout
+        const float CloseW = 26f;
+        struct Head { public Rect Close, Tier, Unread, Search; public string TierLabel, UnreadLabel; }
+
+        Head Layout(float width)
+        {
+            var h = new Head();
+            h.Close = new Rect(width - CloseW, 3f, CloseW, CloseW);
+            float fx = h.Close.x - 10f;
+            h.TierLabel = TierMax < 0 ? DispatchText.T("JBD.UI.AllTiers", "All tiers") : DispatchText.T("JBD.UI.TierAndLouder", "{0} and louder", DispatchText.Tier((DispatchTier)TierMax));
+            float tw = Mathf.Max(130f, DispatchStyle.ButtonWidth(h.TierLabel, GameFont.Small));
+            fx -= tw;
+            h.Tier = new Rect(fx, 2f, tw, 28f);
+            fx -= 8f;
+            h.UnreadLabel = DispatchText.T("JBD.UI.UnreadOnly", "Unread only");
+            float uw = DispatchStyle.ButtonWidth(h.UnreadLabel, GameFont.Small) + 16f;
+            fx -= uw;
+            h.Unread = new Rect(fx, 4f, uw, 24f);
+            fx -= 10f;
+            float sw = Mathf.Clamp(fx - 310f, 120f, 260f);
+            fx -= sw;
+            h.Search = new Rect(fx, 4f, sw, 24f);
+            return h;
+        }
+
+        /// <inheritdoc />
+        protected override Rect QuickSearchWidgetRect(Rect winRect, Rect inRect)
+        {
+            var r = Layout(inRect.width).Search;
+            return new Rect(inRect.x + r.x, inRect.y + r.y, r.width, r.height);
+        }
+
         // ============================================================================================================ cache
         int cacheVersion = int.MinValue; string cSel, cSearch; bool cUnread; int cTier;
         readonly List<DispatchItem> list = new List<DispatchItem>();
@@ -80,7 +119,7 @@ namespace JBDispatch
                 var all = DispatchView.Items(null);
                 int unread = all.Count(i => !i.Read);
                 side.Add((null, DispatchStyle.Logo, DispatchText.T("JBD.UI.ChipAll", "All"), all.Count, unread, false));
-                side.Add((DispatchDrawer.Unread, DispatchStyle.Ui("badge"), DispatchText.T("JBD.UI.ChipUnread", "Unread"), unread, unread, false));
+                side.Add((DispatchDrawer.Unread, null, DispatchText.T("JBD.UI.ChipUnread", "Unread"), unread, unread, false));
                 side.Add(("#cats", null, DispatchText.T("JBD.UI.Categories", "Categories"), 0, 0, true));
                 foreach (var c in DispatchCategories.All)
                 {
@@ -120,26 +159,18 @@ namespace JBDispatch
         {
             if (Current.ProgramState != ProgramState.Playing) { Close(false); return; }
             Refresh();
-            // title + filters
+            // title + filters + close, all in one header row
+            var head = Layout(inRect.width);
             DispatchStyle.Icon(new Rect(0f, 2f, 28f, 28f), DispatchStyle.Logo, Color.white);
-            DispatchStyle.Label(new Rect(36f, 0f, 260f, 32f), DispatchText.T("JBD.UI.HistoryTitle", "Dispatch: history"), Color.white, GameFont.Medium, TextAnchor.MiddleLeft);
-            float fx = inRect.width - 30f;   // leave room for the close X
-            string tierLabel = TierMax < 0 ? DispatchText.T("JBD.UI.AllTiers", "All tiers") : DispatchText.T("JBD.UI.TierAndLouder", "{0} and louder", DispatchText.Tier((DispatchTier)TierMax));
-            float tw = Mathf.Max(130f, DispatchStyle.ButtonWidth(tierLabel, GameFont.Small));
-            fx -= tw;
-            if (DispatchStyle.Button(new Rect(fx, 2f, tw, 28f), tierLabel, GameFont.Small)) TierFilterMenu();
-            fx -= 8f;
-            string ul = DispatchText.T("JBD.UI.UnreadOnly", "Unread only");
-            float uw = DispatchStyle.ButtonWidth(ul, GameFont.Small) + 16f;
-            fx -= uw;
+            DispatchStyle.Label(new Rect(36f, 0f, Mathf.Max(60f, head.Search.x - 46f), 32f), DispatchStyle.Fit(DispatchText.T("JBD.UI.HistoryTitle", "Dispatch: history"), Mathf.Max(60f, head.Search.x - 46f), GameFont.Medium), Color.white, GameFont.Medium, TextAnchor.MiddleLeft);
+            if (DispatchStyle.IconButton(head.Close.ContractedBy(3f), DispatchStyle.Close, DispatchStyle.TextDim, DispatchText.T("JBD.UI.CloseTip", "Close (Escape)"))) { Close(); return; }
+            if (DispatchStyle.Button(head.Tier, head.TierLabel, GameFont.Small)) TierFilterMenu();
             bool un = UnreadOnly;
-            Widgets.CheckboxLabeled(new Rect(fx, 4f, uw, 24f), ul, ref un);
+            Widgets.CheckboxLabeled(head.Unread, head.UnreadLabel, ref un);
             UnreadOnly = un;
-            fx -= 10f;
-            float sw = Mathf.Clamp(fx - 310f, 120f, 260f);
-            fx -= sw;
-            Search = DispatchDrawer.SearchField(new Rect(fx, 3f, sw, 26f), Search);
-            LastFilters = new Rect(fx, 0f, inRect.width - 30f - fx, 32f);
+            if (string.IsNullOrEmpty(Search) && !search.CurrentlyFocused() && Event.current.type == EventType.Repaint)
+                DispatchStyle.Label(new Rect(head.Search.x + 30f, head.Search.y, head.Search.width - 34f, head.Search.height), DispatchText.T("JBD.UI.Search", "Search…"), DispatchStyle.TextFaint, GameFont.Small, TextAnchor.MiddleLeft);
+            LastFilters = new Rect(head.Search.x, 0f, head.Close.xMax - head.Search.x, 32f);
             float top = 40f;
             float bottom = inRect.height;
             if (DispatchUndo.Active) { DispatchUndo.Draw(new Rect(0f, inRect.height - 36f, Mathf.Min(520f, inRect.width), 36f)); bottom -= 42f; }
@@ -193,11 +224,23 @@ namespace JBDispatch
                     if (sel) DispatchStyle.Rounded(row, DispatchStyle.RowSelected, 4f);
                     else if (over) DispatchStyle.Rounded(row, DispatchStyle.RowHover, 4f);
                     if (sel) DispatchStyle.Box(new Rect(row.x, row.y + 5f, 3f, row.height - 10f), DispatchStyle.Accent);
-                    DispatchStyle.Icon(new Rect(row.x + 8f, row.y + 5f, 18f, 18f), s.icon, sel || over ? Color.white : DispatchStyle.TextDim);
-                    string cnt = s.unread > 0 ? s.unread + "/" + s.n : s.n.ToString();
-                    var of = Text.Font; Text.Font = GameFont.Tiny; float cw = Text.CalcSize(cnt).x + 4f; Text.Font = of;
-                    DispatchStyle.Label(new Rect(row.x + 32f, row.y, row.width - 40f - cw, rowH), DispatchStyle.Fit(s.label, row.width - 44f - cw, GameFont.Small), sel ? Color.white : new Color(0.86f, 0.86f, 0.88f), GameFont.Small, TextAnchor.MiddleLeft);
-                    DispatchStyle.Label(new Rect(row.xMax - cw - 6f, row.y, cw, rowH), cnt, s.unread > 0 ? Color.white : DispatchStyle.TextFaint, GameFont.Tiny, TextAnchor.MiddleRight);
+                    if (s.icon != null) DispatchStyle.Icon(new Rect(row.x + 8f, row.y + 5f, 18f, 18f), s.icon, sel || over ? Color.white : DispatchStyle.TextDim);
+                    else if (s.key == DispatchDrawer.Unread) DispatchStyle.Rounded(new Rect(row.x + 12f, row.y + 9f, 10f, 10f), DispatchStyle.Accent, 5f);   // a crisp dot, not a scaled texture
+                    // one unread badge when everything is unread, "5 of 12" only when they differ, the plain total when all is read
+                    bool badge = s.unread > 0 && s.unread == s.n;
+                    string cnt = badge ? DispatchStyle.Count(s.unread) : s.unread > 0 ? DispatchText.T("JBD.UI.NofM", "{0} of {1}", s.unread, s.n) : s.n.ToString();
+                    var of = Text.Font; Text.Font = GameFont.Tiny; float cw = Text.CalcSize(cnt).x + (badge ? 12f : 4f); Text.Font = of;
+                    if (badge) cw = Mathf.Max(cw, 20f);
+                    string fit = DispatchStyle.Fit(s.label, row.width - 44f - cw, GameFont.Small);
+                    DispatchStyle.Label(new Rect(row.x + 32f, row.y, row.width - 40f - cw, rowH), fit, sel ? Color.white : new Color(0.86f, 0.86f, 0.88f), GameFont.Small, TextAnchor.MiddleLeft);
+                    if (badge)
+                    {
+                        var b = new Rect(row.xMax - cw - 6f, row.y + (rowH - 18f) / 2f, cw, 18f);
+                        DispatchStyle.Rounded(b, new Color(DispatchStyle.Accent.r, DispatchStyle.Accent.g, DispatchStyle.Accent.b, 0.55f), 9f);
+                        DispatchStyle.Label(b, cnt, Color.white, GameFont.Tiny, TextAnchor.MiddleCenter);
+                    }
+                    else DispatchStyle.Label(new Rect(row.xMax - cw - 6f, row.y, cw, rowH), cnt, s.unread > 0 ? Color.white : DispatchStyle.TextFaint, GameFont.Tiny, TextAnchor.MiddleRight);
+                    if (fit != s.label && over) TooltipHandler.TipRegion(row, s.label);
                     if (Widgets.ButtonInvisible(row)) { Selection = s.key; listScroll = Vector2.zero; SoundDefOf.Click.PlayOneShotOnCamera(); }
                     y += rowH;
                 }
@@ -338,14 +381,17 @@ namespace JBDispatch
                 {
                     DispatchStyle.Label(new Rect(0f, vy, view.width, 24f), DispatchText.T("JBD.UI.Entries", "{0} entries", children.Count).ToUpperInvariant(), DispatchStyle.TextFaint, GameFont.Tiny, TextAnchor.MiddleLeft);
                     vy += 26f;
+                    string prefix = DispatchUi.CommonPrefix(children);
+                    bool times = DispatchUi.ChildTimesDiffer(it);
+                    float lx = times ? 96f : 4f;
                     for (int i = children.Count - 1; i >= 0; i--)
                     {
                         var c = children[i];
                         var row = new Rect(0f, vy, view.width, 24f);
                         if (Mouse.IsOver(row)) DispatchStyle.Box(row, DispatchStyle.RowHover);
-                        DispatchStyle.Label(new Rect(4f, vy, 90f, 24f), DispatchText.Ago(c.Tick), DispatchStyle.TextFaint, GameFont.Tiny, TextAnchor.MiddleLeft);
+                        if (times) DispatchStyle.Label(new Rect(4f, vy, 90f, 24f), DispatchText.Ago(c.Tick), DispatchStyle.TextFaint, GameFont.Tiny, TextAnchor.MiddleLeft);
                         bool cj = c.Targets != null && c.Targets.IsValid;
-                        DispatchStyle.Label(new Rect(96f, vy, view.width - 96f - (cj ? 26f : 0f), 24f), DispatchStyle.Fit(c.Label, view.width - 126f, GameFont.Small), new Color(0.88f, 0.88f, 0.9f), GameFont.Small, TextAnchor.MiddleLeft);
+                        DispatchStyle.Label(new Rect(lx, vy, view.width - lx - (cj ? 26f : 0f), 24f), DispatchStyle.Fit(DispatchUi.ChildLabel(c, prefix), view.width - lx - 30f, GameFont.Small), new Color(0.88f, 0.88f, 0.9f), GameFont.Small, TextAnchor.MiddleLeft);
                         if (cj && DispatchStyle.IconButton(new Rect(view.width - 22f, vy + 4f, 16f, 16f), DispatchStyle.Jump, DispatchStyle.TextFaint, DispatchText.T("JBD.UI.JumpTip", "Jump there")))
                             CameraJumper.TryJumpAndSelect(c.Targets.PrimaryTarget);
                         vy += 24f;

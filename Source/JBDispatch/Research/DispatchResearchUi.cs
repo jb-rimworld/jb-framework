@@ -126,7 +126,7 @@ namespace JBDispatch
             {
                 float lw = w * 0.5f;
                 var c = GUI.color;
-                if (disabled) GUI.color = new Color(1f, 1f, 1f, 0.5f);
+                if (disabled) GUI.color = new Color(1f, 1f, 1f, 0.72f);   // readable when disabled (UI fix list 6)
                 Text.Anchor = TextAnchor.MiddleLeft;
                 Widgets.Label(new Rect(x, y, lw - 6f, Row), label);
                 Text.Anchor = TextAnchor.UpperLeft;

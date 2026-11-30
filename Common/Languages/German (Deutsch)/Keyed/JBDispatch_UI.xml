@@ -8,7 +8,7 @@
   <JBD.UI.ButtonTip>Dispatch: {0} ungelesen.\n\nKlick: Schublade öffnen.\nRechtsklick: alles als gelesen markieren.</JBD.UI.ButtonTip>
   <JBD.UI.CardHint>Rechtsklick: gelesen · Umschalt + Rechtsklick: Menü</JBD.UI.CardHint>
   <JBD.UI.CardTip>Klick: Einzelheiten. Glocke: wie laut diese Art ist.</JBD.UI.CardTip>
-  <JBD.UI.CatHelp>Die Stufe bestimmt, wie laut ein Brief ist; die Meldungsart, was mit den kleinen Meldungen oben links passiert. Ein ≥ heißt: nie leiser als Wichtig, weil es dich einen Kolonisten kosten kann.</JBD.UI.CatHelp>
+  <JBD.UI.CatHelp>Die Stufe bestimmt, wie laut ein Brief ist; die Meldungsart, was mit den kleinen Meldungen oben links passiert. Ein Schloss heißt: nie leiser als Wichtig, weil es dich einen Kolonisten kosten kann.</JBD.UI.CatHelp>
   <JBD.UI.Categories>Kategorien</JBD.UI.Categories>
   <JBD.UI.ChipAll>Alle</JBD.UI.ChipAll>
   <JBD.UI.ChipImportant>Wichtig</JBD.UI.ChipImportant>
@@ -107,4 +107,12 @@
   <JBD.UI.Undone>Rückgängig gemacht.</JBD.UI.Undone>
   <JBD.UI.Unpin>Lösen</JBD.UI.Unpin>
   <JBD.UI.UnreadOnly>Nur ungelesene</JBD.UI.UnreadOnly>
+  <JBD.UI.ButtonLaneTip>{0} davon warten unten in der Briefspalte.</JBD.UI.ButtonLaneTip>
+  <JBD.UI.ClearCategoryTip>Zeigt nur {0}. Klick: alle Kategorien zeigen.</JBD.UI.ClearCategoryTip>
+  <JBD.UI.NofM>{0} von {1}</JBD.UI.NofM>
+  <JBD.UI.PingTip>Ton für diese Kategorie: {0}. Klick: umschalten; beim Einschalten erklingt er.</JBD.UI.PingTip>
+  <JBD.UI.On>an</JBD.UI.On>
+  <JBD.UI.Off>aus</JBD.UI.Off>
+  <JBD.UI.LockTip>Feste Untergrenze: kann nicht unter Wichtig gestellt werden.</JBD.UI.LockTip>
+  <JBD.UI.MiddleClickHint>Mittelklick: Kamera springt reihum zu den Neuigkeiten</JBD.UI.MiddleClickHint>
 </LanguageData>
