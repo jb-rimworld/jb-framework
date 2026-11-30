@@ -81,7 +81,7 @@ namespace JBFramework
                 try { base.WriteSettings(); }
                 catch (Exception e) { Kit.Log.Warn("Core", "Could not write the settings file: " + e.Message); }
             }
-            if (Kit.IsFramework) Framework.RefreshGlobals();
+            if (Kit.IsFramework) { Framework.RefreshGlobals(); KitDispatchHost.SettingsWindowClosed(); }
         }
 
         // bridges for the framework (the hooks are protected) ----------------------------------------------------------------

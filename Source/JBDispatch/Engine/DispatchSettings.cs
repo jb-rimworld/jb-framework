@@ -154,7 +154,10 @@ namespace JBDispatch
             DispatchStore.Touch();
         }
 
-        /// <summary>Called every frame by the engine: writes the file 2 s after the last change.</summary>
+        /// <summary>Writes the file now when something changed since the last write (settings window closed).</summary>
+        public static void SaveIfDirty() { if (dirty) SaveNow(); }
+
+        /// <summary>Called every frame by the engine (and by the settings page): writes the file 2 s after the last change.</summary>
         internal static void Update()
         {
             if (dirty && UnityEngine.Time.realtimeSinceStartup - dirtySince > 2f) SaveNow();

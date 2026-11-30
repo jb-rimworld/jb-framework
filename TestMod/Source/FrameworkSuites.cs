@@ -391,8 +391,9 @@ namespace JBFramework.Testing
             t.Note("framework report:\n" + Framework.DiagnosisReport());
             // invisible: only defs nobody sees in play (the known-mods notes), no letter, no window, nothing above Info in the log
             var content = self.Content;
-            var defTypes = content?.AllDefs.Select(d => d.GetType().Name).Distinct().ToList() ?? new List<string>();
-            t.Check(defTypes.All(n => n == nameof(ModNoteDef)), "the framework's own defs are only mod notes (" + string.Join(", ", defTypes) + ")");
+            // ... plus Dispatch's four ping SoundDefs (JBDispatch_Ping_*; heard only when Dispatch docks a notification, never saved)
+            var defTypes = content?.AllDefs.Where(d => !(d is SoundDef && d.defName.StartsWith("JBDispatch_Ping_"))).Select(d => d.GetType().Name).Distinct().ToList() ?? new List<string>();
+            t.Check(defTypes.All(n => n == nameof(ModNoteDef)), "the framework's own defs are only mod notes and Dispatch's pings (" + string.Join(", ", defTypes) + ")");
             t.Check(Find.LetterStack.LettersListForReading.All(l => (l.Label.ToString() ?? "").IndexOf(Framework.Name, StringComparison.OrdinalIgnoreCase) < 0), "no letter from the framework");
             t.Check(Find.WindowStack.Windows.All(w => w.GetType().Assembly != typeof(Framework).Assembly), "no window of the framework is open");
             yield return 300;

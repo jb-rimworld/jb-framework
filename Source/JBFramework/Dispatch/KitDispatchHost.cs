@@ -64,6 +64,13 @@ namespace JBFramework
             catch (Exception e) { Framework.Self?.Log.Error(Section, "Dispatch engine could not start", e); }
         }
 
+        /// <summary>The framework's settings window closed: write Dispatch's settings file now if its page changed something.</summary>
+        internal static void SettingsWindowClosed()
+        {
+            try { JBDispatch.DispatchSettings.SaveIfDirty(); }
+            catch (Exception e) { Framework.Self?.Log.Warn(Section, "Dispatch settings could not be written: " + e.Message); }
+        }
+
         /// <summary>The framework's own pause letter (KitGuard) is a "system" notification, never folded or muted.</summary>
         internal static IDisposable GuardTag()
         {

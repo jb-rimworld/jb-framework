@@ -22,6 +22,7 @@ namespace JBDispatch
         public static void Draw(Rect rect)
         {
             var s = DispatchSettings.Current;
+            DispatchSettings.Update();   // debounced write also in the main menu (no game update runs there)
             var view = new Rect(0f, 0f, rect.width - 16f, Mathf.Max(viewH, rect.height));
             Widgets.BeginScrollView(rect, ref scroll, view);
             float y = 0f;

@@ -1949,6 +1949,9 @@
         <member name="M:JBFramework.KitDispatchHost.Register(JBFramework.KitRegistry)">
             <summary>Called from FrameworkMod.Register: section, page, report lines, engine start.</summary>
         </member>
+        <member name="M:JBFramework.KitDispatchHost.SettingsWindowClosed">
+            <summary>The framework's settings window closed: write Dispatch's settings file now if its page changed something.</summary>
+        </member>
         <member name="M:JBFramework.KitDispatchHost.GuardTag">
             <summary>The framework's own pause letter (KitGuard) is a "system" notification, never folded or muted.</summary>
         </member>

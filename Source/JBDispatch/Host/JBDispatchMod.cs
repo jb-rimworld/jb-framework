@@ -48,7 +48,7 @@ namespace JBDispatch
         public override void WriteSettings()
         {
             if (InFramework) return;
-            DispatchSettings.SaveNow();
+            DispatchSettings.SaveIfDirty();
         }
     }
 }
