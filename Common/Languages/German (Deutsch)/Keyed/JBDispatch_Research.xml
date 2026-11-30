@@ -45,4 +45,19 @@
   <JBD.Research.Window>Bündelfenster: {0} Std.</JBD.Research.Window>
   <JBD.Research.Note.RimlingQueue>Aus: Rimlings Forschungshilfe führt Warteschlange und Auto-Auswahl, also hält sich Dispatch raus. Fertige Projekte werden trotzdem gebündelt. Schalte Rimlings Hilfe ab (Warteschlange und Auto-Auswahl), um diese zu nutzen.</JBD.Research.Note.RimlingQueue>
   <JBD.Research.Note.AutoPickRimling>Das macht Rimling.</JBD.Research.Note.AutoPickRimling>
+  <JBD.Research.AutoStarted>Forschung automatisch gestartet: {0}</JBD.Research.AutoStarted>
+  <JBD.Research.AutoStartedMany>Forschung: {0} Projekte automatisch gestartet</JBD.Research.AutoStartedMany>
+  <JBD.Research.Chip.Empty>Warteschlange: leer (Shift+Klick auf ein Projekt)</JBD.Research.Chip.Empty>
+  <JBD.Research.Chip.Next>Warteschlange: {0}, als Nächstes: {1}</JBD.Research.Chip.Next>
+  <JBD.Research.Chip.Stopped>Forschung angehalten: Warteschlange und Auto-Auswahl ruhen</JBD.Research.Chip.Stopped>
+  <JBD.Research.Menu.Clear>Warteschlange leeren</JBD.Research.Menu.Clear>
+  <JBD.Research.Menu.Hint>Shift+Klick reiht ein Projekt ein; Strg- oder Cmd+Klick stellt es nach vorn.</JBD.Research.Menu.Hint>
+  <JBD.Research.Menu.Remove>{0}. {1} entfernen</JBD.Research.Menu.Remove>
+  <JBD.Research.Menu.Resume>Forschung fortsetzen (Warteschlange und Auto-Auswahl)</JBD.Research.Menu.Resume>
+  <JBD.Research.Note.AutoPickQueueMod>Aus: {0} führt die Forschungs-Warteschlange, Dispatch überlässt die Auswahl dort.</JBD.Research.Note.AutoPickQueueMod>
+  <JBD.Research.Note.Stopped>Du hast die Forschung angehalten. Warteschlange und Auto-Auswahl bleiben aus, bis du ein Projekt startest oder fortsetzt.</JBD.Research.Note.Stopped>
+  <JBD.Research.Panel.Resume>Forschung fortsetzen</JBD.Research.Panel.Resume>
+  <JBD.Research.Status.None>Es wird nichts erforscht</JBD.Research.Status.None>
+  <JBD.Research.Status.Queued> · Als Nächstes: {0} in der Schlange</JBD.Research.Status.Queued>
+  <JBD.Research.Status.Stopped>Forschung von dir angehalten</JBD.Research.Status.Stopped>
 </LanguageData>

@@ -92,7 +92,7 @@ namespace JBDispatch
             Patch("LetterStack.LetterStackTick", AccessTools.Method(typeof(LetterStack), "LetterStackTick"), postfix: M(typeof(P_Tick), "Postfix"));
             if (msgOk)
                 Patch("Messages.Message", AccessTools.Method(typeof(Messages), "Message", new[] { typeof(Message), typeof(bool) }),
-                    prefix: M(typeof(P_Message), "Prefix"), postfix: M(typeof(P_Message), "Postfix"));
+                    prefix: M(typeof(P_Message), "Prefix"), postfix: M(typeof(P_Message), "Postfix"), finalizer: M(typeof(P_Message), "Finalizer"));
             else failures.Add("Messages.Message: liveMessages or AcceptsMessage not found (messages stay vanilla)");
             Patch("IncidentWorker.TryExecute", AccessTools.Method(typeof(IncidentWorker), "TryExecute", new[] { typeof(IncidentParms) }),
                 prefix: M(typeof(P_TryExecute), "Prefix"), finalizer: M(typeof(P_TryExecute), "Finalizer"));
@@ -235,17 +235,22 @@ namespace JBDispatch
 
         static class P_Message
         {
-            static bool Prefix(Message __0, bool __1)
+            static bool Prefix(Message __0, bool __1, out IDisposable __state)
             {
-                DispatchResearch.MessagePrefix(__0);   // research part: tags Research Whatever's messages
+                __state = DispatchResearch.MessagePrefix(__0);   // research part: tags Research Whatever's messages (the scope lives in __state)
                 try { return DispatchMessages.Prefix(__0, __1); }
                 catch (Exception e) { Fail("Message.Prefix", e); return true; }
             }
-            static void Postfix()
+            static void Postfix(IDisposable __state)
             {
-                DispatchResearch.MessagePostfix();
+                DispatchResearch.MessagePostfix(__state);
                 if (!DispatchEngine.Intercepting) return;
                 try { DispatchMessages.Postfix(); } catch (Exception e) { Fail("Message.Postfix", e); }
+            }
+            static Exception Finalizer(Exception __exception, IDisposable __state)
+            {
+                DispatchResearch.MessageFinalizer(__state);   // the scope must not outlive a call that threw
+                return __exception;
             }
         }
 

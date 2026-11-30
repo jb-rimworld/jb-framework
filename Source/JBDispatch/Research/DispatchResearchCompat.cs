@@ -45,12 +45,47 @@ namespace JBDispatch
 
         /// <summary>The queue, its driver and its tab UI step aside.</summary>
         public bool QueueDeferred => Vrpq || PanelMod || TabReplaced || RimlingAssist;
-        /// <summary>The auto-pick steps aside (Research Whatever or Rimling does it).</summary>
-        public bool AutoPickDeferred => ResearchWhatever || RimlingAssist;
+        /// <summary>
+        /// The auto-pick steps aside: Research Whatever or Rimling picks projects themselves, and whoever owns the queue (VRPQ, a panel mod, a
+        /// replaced tab) starts its own queue head when nothing runs, which an auto-pick of ours would race.
+        /// </summary>
+        public bool AutoPickDeferred => ResearchWhatever || RimlingAssist || Vrpq || PanelMod || TabReplaced;
         /// <summary>The one-time import of Rimling's queue may run (Rimling is not active or its queue is off).</summary>
         public bool RimlingImportAllowed => !RimlingQueue;
         /// <summary>The completion dialog is left alone (already removed by the other mod).</summary>
         public bool PopupLeftAlone => AutoClose;
+
+        /// <summary>Research Whatever's own notify mode for a finished project (a per-game setting on its bench gizmo).</summary>
+        internal enum RwMode { Default, Letter, Notice, Mute }
+
+        static bool rwLooked; static Type rwComp; static PropertyInfo rwProp; static FieldInfo rwField;
+        internal static RwMode? RwStub;
+
+        /// <summary>Read only, by reflection: the per-game notify mode of Research Whatever (default when it cannot be read).</summary>
+        internal static RwMode RwNotify()
+        {
+            if (RwStub.HasValue) return RwStub.Value;
+            try
+            {
+                if (!rwLooked)
+                {
+                    rwLooked = true;
+                    foreach (var t in GenTypes.AllTypes)
+                        if (t.Name == "ResearchWhateverGameComp" && typeof(GameComponent).IsAssignableFrom(t)) { rwComp = t; break; }
+                    rwProp = rwComp?.GetProperty("NotifyMode", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
+                    rwField = rwProp == null ? rwComp?.GetField("NotifyMode", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance) ?? rwComp?.GetField("notifyMode", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance) : null;
+                }
+                if (rwComp == null || Verse.Current.Game == null) return RwMode.Default;
+                var comp = Verse.Current.Game.GetComponent(rwComp);
+                if (comp == null) return RwMode.Default;
+                string v = (rwProp != null ? rwProp.GetValue(comp) : rwField?.GetValue(comp))?.ToString() ?? "";
+                if (v.IndexOf("Letter", StringComparison.OrdinalIgnoreCase) >= 0) return RwMode.Letter;
+                if (v.IndexOf("Notice", StringComparison.OrdinalIgnoreCase) >= 0) return RwMode.Notice;
+                if (v.IndexOf("Mute", StringComparison.OrdinalIgnoreCase) >= 0) return RwMode.Mute;
+            }
+            catch { }
+            return RwMode.Default;
+        }
 
         /// <summary>Who is behind the deferral of the queue, for the settings note (empty = nobody).</summary>
         public string QueueReason => Vrpq ? "Vanilla Research Panel (Queue)" : PanelMod ? "a research panel mod" : TabReplaced ? "a mod that replaces the research tab" : RimlingAssist ? "Rimling" : "";

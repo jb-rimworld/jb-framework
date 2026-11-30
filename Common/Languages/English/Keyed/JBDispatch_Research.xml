@@ -45,4 +45,19 @@
   <JBD.Research.Window>Merge window: {0} h</JBD.Research.Window>
   <JBD.Research.Note.RimlingQueue>Off: Rimling's research assist runs the queue and the auto-pick, so Dispatch keeps out of its way. Finished projects are still bundled. Switch Rimling's off (its queue and auto-pick settings) to use this one.</JBD.Research.Note.RimlingQueue>
   <JBD.Research.Note.AutoPickRimling>Rimling does this.</JBD.Research.Note.AutoPickRimling>
+  <JBD.Research.AutoStarted>Research started automatically: {0}</JBD.Research.AutoStarted>
+  <JBD.Research.AutoStartedMany>Research: {0} projects started automatically</JBD.Research.AutoStartedMany>
+  <JBD.Research.Chip.Empty>Queue: empty (shift+click a project)</JBD.Research.Chip.Empty>
+  <JBD.Research.Chip.Next>Queue: {0}, next: {1}</JBD.Research.Chip.Next>
+  <JBD.Research.Chip.Stopped>Research stopped: queue and auto-pick paused</JBD.Research.Chip.Stopped>
+  <JBD.Research.Menu.Clear>Clear the queue</JBD.Research.Menu.Clear>
+  <JBD.Research.Menu.Hint>Shift+click a project queues it; ctrl or cmd+click puts it first.</JBD.Research.Menu.Hint>
+  <JBD.Research.Menu.Remove>Remove {0}. {1}</JBD.Research.Menu.Remove>
+  <JBD.Research.Menu.Resume>Resume research (queue and auto-pick)</JBD.Research.Menu.Resume>
+  <JBD.Research.Note.AutoPickQueueMod>Off: {0} runs the research queue, so Dispatch leaves picking to it.</JBD.Research.Note.AutoPickQueueMod>
+  <JBD.Research.Note.Stopped>You stopped the research. The queue and the auto-pick stay off until you start a project or resume.</JBD.Research.Note.Stopped>
+  <JBD.Research.Panel.Resume>Resume research</JBD.Research.Panel.Resume>
+  <JBD.Research.Status.None>Nothing is being researched</JBD.Research.Status.None>
+  <JBD.Research.Status.Queued> · Next: {0} queued</JBD.Research.Status.Queued>
+  <JBD.Research.Status.Stopped>Research stopped by you</JBD.Research.Status.Stopped>
 </LanguageData>

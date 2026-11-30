@@ -7,6 +7,7 @@ using System.Reflection;
 using System.Text;
 using HarmonyLib;
 using RimWorld;
+using UnityEngine;
 using Verse;
 
 namespace JBDispatch
@@ -53,6 +54,30 @@ namespace JBDispatch
 
         /// <summary>True when the queue works: switched on, the engine intercepts, and no queue or panel mod is active.</summary>
         public static bool QueueActive => DispatchEngine.Intercepting && DispatchResearchSettings.Queue && !DispatchResearchCompat.Current.QueueDeferred;
+
+        /// <summary>Sidecar key: "1" while the player stopped the research on purpose (queue and auto-pick stay off).</summary>
+        internal const string StoppedKey = "research.stopped";
+        const string AutoKey = "research.auto";
+
+        /// <summary>True after the player pressed Stop: the queue and the auto-pick stay off until a project is started or the player resumes.</summary>
+        internal static bool Stopped => Current.Game != null && DispatchSidecar.Extra.TryGetValue(StoppedKey, out var v) && v == "1";
+
+        internal static void SetStopped(bool on)
+        {
+            if (on == Stopped) return;
+            if (on) DispatchSidecar.Extra[StoppedKey] = "1"; else DispatchSidecar.Extra.Remove(StoppedKey);
+            DispatchStore.Touch();
+        }
+
+        /// <summary>Forgets a deliberate stop (a project was started, or the player switched the queue or the auto-pick back on).</summary>
+        internal static void ClearStopped() { if (DispatchSidecar.Extra.ContainsKey(StoppedKey)) { DispatchSidecar.Extra.Remove(StoppedKey); DispatchStore.Touch(); } }
+
+        /// <summary>The player resumes: the stop is forgotten and the next tick starts the queue head or an auto-pick.</summary>
+        internal static void Resume()
+        {
+            ClearStopped();
+            pending = true; pendingTick = Find.TickManager?.TicksGame ?? 0;
+        }
 
         /// <summary>Queues a project by defName (with its missing prerequisites in front when that setting is on). False when refused.</summary>
         public static bool Enqueue(string defName)
@@ -112,6 +137,15 @@ namespace JBDispatch
         {
             if (d.prerequisites != null) foreach (var p in d.prerequisites) if (p != null) yield return p;
             if (d.hiddenPrerequisites != null) foreach (var p in d.hiddenPrerequisites) if (p != null) yield return p;
+        }
+
+        /// <summary>What queueing <paramref name="def"/> would add: its unfinished prerequisites (when that setting is on) in front of it.</summary>
+        internal static List<ResearchProjectDef> ChainFor(ResearchProjectDef def)
+        {
+            var chain = new List<ResearchProjectDef>();
+            if (def == null) return chain;
+            if (DispatchResearchSettings.QueueWithPrereqs) Chain(def, chain, new HashSet<ResearchProjectDef>(), 0); else chain.Add(def);
+            return chain;
         }
 
         static void Chain(ResearchProjectDef d, List<ResearchProjectDef> into, HashSet<ResearchProjectDef> seen, int depth)
@@ -181,21 +215,30 @@ namespace JBDispatch
         /// <summary>The engine part that runs the queue and the auto-pick; called every game tick through <see cref="Dispatch.OnTick"/>.</summary>
         internal static void OnTick(int tick)
         {
-            if (!DispatchEngine.Intercepting || Current.Game == null) return;
+            if (!DispatchEngine.Observing || Current.Game == null) return;
             if (gameSeen != Current.Game) { gameSeen = Current.Game; importChecked = false; pending = false; bundleKey = null; lastTick = 0; rawCache = "\u0001"; }
+            if (!DispatchEngine.Intercepting)
+            {
+                // the Vanilla preset (or a pass-through): a digest that is still waiting would never show up, so it comes out now
+                FlushDigest(tick, true);
+                return;
+            }
             if (!importChecked) { importChecked = true; try { ImportRimling(); } catch (Exception e) { DispatchEngine.Fail("Research.Import", e); } }
             FlushDigest(tick, false);
-            if (!((pending && tick > pendingTick) || tick % 250 == 0)) return;
+            bool afterFinish = pending && tick > pendingTick;
+            if (!(afterFinish || tick % 250 == 0)) return;
             pending = false;
-            Advance();
+            // the 250-tick fallback only keeps the explicit queue going; picking something on its own is for the tick after a project finished
+            Advance(afterFinish);
         }
 
-        /// <summary>Starts the next queued project, or auto-picks, when nothing is being researched. Never called inside FinishProject.</summary>
-        internal static void Advance()
+        /// <summary>Starts the next queued project, or (when <paramref name="autoPick"/>) auto-picks, when nothing is being researched. Never called inside FinishProject.</summary>
+        internal static void Advance(bool autoPick)
         {
             var rm = Find.ResearchManager;
             if (rm == null || Current.ProgramState != ProgramState.Playing || LongEventHandler.AnyEventNowOrWaiting) return;
             if (rm.GetProject() != null) return;
+            if (Stopped) return;   // the player's Stop stands: idle on purpose
             var compat = DispatchResearchCompat.Current;
             if (DispatchResearchSettings.Queue && !compat.QueueDeferred)
             {
@@ -204,15 +247,35 @@ namespace JBDispatch
                 {
                     var d = Resolve(name);
                     if (d == null) continue;
-                    if (CanStart(d)) { Remove(name); rm.SetCurrentProject(d); return; }
+                    if (CanStart(d)) { Remove(name); Begin(rm, d, false); return; }
                     var pre = Startable(d, 0);
-                    if (pre != null) { rm.SetCurrentProject(pre); return; }
+                    if (pre != null) { Begin(rm, pre, false); return; }
                 }
             }
-            if (DispatchResearchSettings.AutoPick && !compat.AutoPickDeferred)
+            if (autoPick && DispatchResearchSettings.AutoPick && !compat.AutoPickDeferred)
             {
                 var pick = PickAuto(DefDatabase<ResearchProjectDef>.AllDefsListForReading, DispatchResearchSettings.Strategy);
-                if (pick != null) rm.SetCurrentProject(pick);
+                if (pick != null) Begin(rm, pick, true);
+            }
+        }
+
+        /// <summary>What the research tab does after "Research": set the project, tell the tutor, and (auto-pick) say what started.</summary>
+        static void Begin(ResearchManager rm, ResearchProjectDef d, bool auto)
+        {
+            rm.SetCurrentProject(d);
+            try { TutorSystem.Notify_Event("StartResearchProject"); } catch { }
+            if (auto) { try { ReportAutoStarted(d); } catch (Exception e) { DispatchEngine.Fail("Research.AutoStarted", e); } }
+        }
+
+        static void ReportAutoStarted(ResearchProjectDef d)
+        {
+            string label = DispatchText.T("JBD.Research.AutoStarted", "Research started automatically: {0}", d.LabelCap.Resolve());
+            var it = Dispatch.Report("research", "autostarted", AutoKey, label, label + "\n\n" + d.description, null, DispatchTier.Low);
+            if (it != null && it.Count > 1 && it.Children != null)
+            {
+                var sb = new StringBuilder();
+                for (int i = it.Children.Count - 1; i >= 0 && sb.Length < 1500; i--) sb.Append("- ").Append(it.Children[i].Label).Append('\n');
+                DispatchStore.Relabel(it, DispatchText.T("JBD.Research.AutoStartedMany", "Research: {0} projects started automatically", it.Count), sb.ToString().TrimEnd());
             }
         }
 
@@ -229,13 +292,45 @@ namespace JBDispatch
             return null;
         }
 
+        /// <summary>Projects the auto-pick may start: startable now (techprints, benches and facilities, hidden Anomaly projects), visible at this difficulty, and nothing the ideoligion cannot build.</summary>
+        internal static bool AutoStartable(ResearchProjectDef d)
+        {
+            if (!CanStart(d)) return false;
+            try { if (Find.Storyteller?.difficulty != null && !Find.Storyteller.difficulty.AllowedBy(d.hideWhen)) return false; } catch { }
+            return !HasMissingMemes(d);
+        }
+
+        /// <summary>Buildable unlocks of <paramref name="project"/> that a meme the player's ideoligions lack is needed for (the list of vanilla's confirmation), empty without Ideology.</summary>
+        internal static List<(BuildableDef, List<string>)> MissingMemes(ResearchProjectDef project)
+        {
+            var result = new List<(BuildableDef, List<string>)>();
+            try
+            {
+                if (project == null || !ModsConfig.IdeologyActive) return result;
+                var ideos = Faction.OfPlayer?.ideos;
+                if (ideos?.PrimaryIdeo == null) return result;
+                foreach (var unlocked in project.UnlockedDefs)
+                {
+                    if (!(unlocked is BuildableDef buildable) || buildable.canGenerateDefaultDesignator) continue;
+                    List<string> memes = null;
+                    foreach (var meme in DefDatabase<MemeDef>.AllDefsListForReading)
+                        if (!ideos.HasAnyIdeoWithMeme(meme) && meme.AllDesignatorBuildables.Contains(buildable)) (memes ?? (memes = new List<string>())).Add(meme.LabelCap);
+                    if (memes != null) result.Add((buildable, memes));
+                }
+            }
+            catch { result.Clear(); }   // fenced silently: this runs for every candidate and must never count towards the engine's failure limit
+            return result;
+        }
+
+        internal static bool HasMissingMemes(ResearchProjectDef d) => MissingMemes(d).Count > 0;
+
         /// <summary>The project the auto-pick would start among <paramref name="all"/> (null = none startable).</summary>
         public static ResearchProjectDef PickAuto(IEnumerable<ResearchProjectDef> all, DispatchResearchPick strategy)
         {
             ResearchProjectDef best = null; float bestKey = 0f; int n = 0;
             foreach (var d in all)
             {
-                if (!CanStart(d)) continue;
+                if (!AutoStartable(d)) continue;
                 n++;
                 if (strategy == DispatchResearchPick.Random)
                 {
@@ -279,7 +374,7 @@ namespace JBDispatch
         sealed class FinishState
         {
             public bool Outer, Real;
-            public IDisposable Scope;
+            public DispatchResearchCompat.RwMode Rw;
             public int Tick;
         }
 
@@ -289,6 +384,9 @@ namespace JBDispatch
 
         static string bundleKey; static int lastTick;
 
+        // No tag scope around FinishProject: it would classify every letter that anything sends while the project finishes (quest and story
+        // letters included) as research. The letters that mean the same finish (Auto Close Research Popup, Rimling, Research Whatever) are
+        // found by their label afterwards (DropDuplicateLetters), whatever category they landed in.
         static void FinishPrefix(ResearchProjectDef proj, ref bool doDialog, out FinishState state)
         {
             state = null;
@@ -296,12 +394,11 @@ namespace JBDispatch
             var s = new FinishState { Outer = depth == 0, Tick = Find.TickManager.TicksGame };
             if (s.Outer) ctxReal = doDialog;
             s.Real = ctxReal;
-            if (s.Real && DispatchResearchSettings.Popup != DispatchResearchPopup.Vanilla && !DispatchResearchCompat.Current.PopupLeftAlone) doDialog = false;
-            if (s.Outer && s.Real)
-            {
-                if (ctxLabels == null) ctxLabels = new List<string>(); else ctxLabels.Clear();
-                s.Scope = Dispatch.Tag("research", "finished");
-            }
+            var compat = DispatchResearchCompat.Current;
+            // Research Whatever's per-game notify mode (letter, notice, mute) is the player's choice: its own prefix runs after ours and only acts while the flag is set
+            s.Rw = compat.ResearchWhatever ? DispatchResearchCompat.RwNotify() : DispatchResearchCompat.RwMode.Default;
+            if (s.Real && DispatchResearchSettings.Popup != DispatchResearchPopup.Vanilla && !compat.PopupLeftAlone && s.Rw == DispatchResearchCompat.RwMode.Default) doDialog = false;
+            if (s.Outer && s.Real) { if (ctxLabels == null) ctxLabels = new List<string>(); else ctxLabels.Clear(); }
             depth++;
             state = s;
         }
@@ -309,10 +406,11 @@ namespace JBDispatch
         static void FinishPostfix(ResearchProjectDef proj, FinishState s)
         {
             if (s == null) return;
-            if (s.Real) ReportFinished(proj, s.Tick);
+            bool ours = s.Rw == DispatchResearchCompat.RwMode.Default;
+            if (s.Real && s.Rw != DispatchResearchCompat.RwMode.Letter && s.Rw != DispatchResearchCompat.RwMode.Notice) ReportFinished(proj, s.Tick, s.Rw == DispatchResearchCompat.RwMode.Mute);
             if (s.Outer)
             {
-                if (s.Real) DropDuplicateLetters(s.Tick);
+                if (s.Real && ours) DropDuplicateLetters(s.Tick);
                 pending = true; pendingTick = s.Tick;
             }
         }
@@ -321,10 +419,22 @@ namespace JBDispatch
         {
             if (s == null) return;
             depth = Math.Max(0, depth - 1);
-            if (s.Outer) { try { s.Scope?.Dispose(); } catch { } ctxReal = false; }
+            if (s.Outer) ctxReal = false;
         }
 
         static string FinishedLabel(ResearchProjectDef proj) => "ResearchFinished".Translate(proj.LabelCap).Resolve();
+
+        /// <summary>"Now: Project (74%) · Next: 3 queued": one line for the research pill's hover card and the queue chip's tooltip.</summary>
+        internal static string StatusLine()
+        {
+            var cur = Find.ResearchManager?.GetProject();
+            string line = cur != null
+                ? DispatchText.T("JBD.Research.Panel.Now", "Now: {0} ({1}%)", cur.LabelCap.Resolve(), Mathf.RoundToInt(cur.ProgressPercent * 100f))
+                : Stopped ? DispatchText.T("JBD.Research.Status.Stopped", "Research stopped by you") : DispatchText.T("JBD.Research.Status.None", "Nothing is being researched");
+            int n = Names().Count;
+            if (n > 0) line += DispatchText.T("JBD.Research.Status.Queued", " · Next: {0} queued", n);
+            return line;
+        }
 
         static string NextLine()
         {
@@ -335,13 +445,19 @@ namespace JBDispatch
             return d == null ? "" : "\n\n" + DispatchText.T("JBD.Research.Next", "Next in the research queue: {0}", d.LabelCap.Resolve());
         }
 
-        static void ReportFinished(ResearchProjectDef proj, int now)
+        static void ReportFinished(ResearchProjectDef proj, int now, bool muted)
         {
             string label = FinishedLabel(proj);
             ctxLabels?.Add(label);
             var popup = DispatchResearchSettings.Popup;
-            var tier = popup == DispatchResearchPopup.Notification ? DispatchTier.Normal : DispatchTier.Muted;
+            var tier = popup == DispatchResearchPopup.Notification && !muted ? DispatchTier.Normal : DispatchTier.Muted;
             string text = label + "\n\n" + proj.description;
+            // Research Whatever on "mute": the player wants no sign of it; the history gets one quiet line per project, no bundle, no ping
+            if (muted)
+            {
+                Dispatch.Report("research", "finished", null, label, text, null, DispatchTier.Muted);
+                return;
+            }
             switch (DispatchResearchSettings.Bundle)
             {
                 case DispatchResearchBundle.Off:
@@ -410,14 +526,14 @@ namespace JBDispatch
             int bar = raw.IndexOf('|');
             if (bar < 0 || !int.TryParse(raw.Substring(0, bar), NumberStyles.Integer, CultureInfo.InvariantCulture, out int last)) { DispatchSidecar.Extra.Remove(DigestKey); return; }
             if (!force && tick - last < DispatchResearchSettings.BundleWindow && tick >= last) return;
-            DispatchSidecar.Extra.Remove(DigestKey);
             var defs = raw.Substring(bar + 1).Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries).Select(Resolve).Where(d => d != null).ToList();
-            if (defs.Count == 0) return;
+            if (defs.Count == 0) { DispatchSidecar.Extra.Remove(DigestKey); return; }
             var tier = DispatchResearchSettings.Popup == DispatchResearchPopup.Notification ? DispatchTier.Normal : DispatchTier.Muted;
             string key = DigestPrefix + tick;
             DispatchItem it = null;
             foreach (var d in defs) it = Dispatch.Report("research", "finished", key, FinishedLabel(d), FinishedLabel(d) + "\n\n" + d.description, null, tier) ?? it;
-            if (it == null) return;
+            if (it == null) return;   // the engine does not observe right now: the digest stays in the sidecar until it can be shown
+            DispatchSidecar.Extra.Remove(DigestKey);
             if (it.Count > 1) Relabel(it);
             else DispatchStore.Relabel(it, null, it.Text + NextLine());
             DispatchSounds.Ping("research", it.Tier);
@@ -438,7 +554,7 @@ namespace JBDispatch
             for (int i = all.Count - 1, seen = 0; i >= 0 && seen < 96; i--, seen++)
             {
                 var it = all[i];
-                if (it.Kind != DispatchItemKind.Letter || it.Letter == null || it.Dismissed || it.Category != "research" || it.Tick < startTick) continue;
+                if (it.Kind != DispatchItemKind.Letter || it.Letter == null || it.Dismissed || it.Tick < startTick) continue;
                 string l = it.Label;
                 if (!labels.Contains(l)) continue;
                 try
@@ -483,27 +599,21 @@ namespace JBDispatch
         }
 
         // The "started" messages are tagged from the engine's own Messages.Message patch (one patch per target): the core's prefix calls
-        // MessagePrefix first, its postfix calls MessagePostfix (a postfix runs even when the prefix skipped vanilla).
-        [ThreadStatic] static IDisposable startedScope;
+        // MessagePrefix first and keeps the scope in its __state; its postfix calls MessagePostfix, its finalizer MessageFinalizer (a
+        // finalizer runs when the original or another patch throws, a postfix does not). Closing a scope twice is harmless.
 
-        /// <summary>Called at the very start of the engine's Messages.Message prefix: opens a research tag for Research Whatever's messages.</summary>
-        internal static void MessagePrefix(Message msg)
+        /// <summary>Called at the very start of the engine's Messages.Message prefix: opens a research tag for Research Whatever's messages (null = none).</summary>
+        internal static IDisposable MessagePrefix(Message msg)
         {
-            try
-            {
-                startedScope?.Dispose(); startedScope = null;
-                startedScope = StartedPrefix(msg);
-            }
-            catch (Exception e) { DispatchEngine.Fail("Research.StartedPrefix", e); }
+            try { return StartedPrefix(msg); }
+            catch (Exception e) { DispatchEngine.Fail("Research.StartedPrefix", e); return null; }
         }
 
         /// <summary>Called first in the engine's Messages.Message postfix: closes that tag.</summary>
-        internal static void MessagePostfix()
-        {
-            if (startedScope == null) return;
-            try { startedScope.Dispose(); } catch { }
-            startedScope = null;
-        }
+        internal static void MessagePostfix(IDisposable scope) { try { scope?.Dispose(); } catch { } }
+
+        /// <summary>Called by the engine's Messages.Message finalizer: closes the tag when the message call threw.</summary>
+        internal static void MessageFinalizer(IDisposable scope) { try { scope?.Dispose(); } catch { } }
 
         /// <summary>Applies the research patches (called once from <c>DispatchEngine.ApplyPatches</c>) and hooks the tick.</summary>
         internal static void Apply(Action<string, MethodBase, HarmonyMethod, HarmonyMethod, HarmonyMethod> patch)
@@ -518,8 +628,54 @@ namespace JBDispatch
             patch("ResearchManager.FinishProject", AccessTools.Method(typeof(ResearchManager), "FinishProject"),
                 M(typeof(P_Finish), "Prefix", Priority.First), M(typeof(P_Finish), "Postfix", Priority.Last), M(typeof(P_Finish), "Finalizer"));
             patch("MainTabWindow_Research.DoWindowContents", AccessTools.Method(typeof(MainTabWindow_Research), "DoWindowContents", new[] { typeof(UnityEngine.Rect) }),
-                M(typeof(DispatchResearchUi.P_Tab), "Prefix", Priority.First), M(typeof(DispatchResearchUi.P_Tab), "Postfix", Priority.Last), null);
+                M(typeof(DispatchResearchUi.P_Tab), "Prefix", Priority.First), M(typeof(DispatchResearchUi.P_Tab), "Postfix", Priority.Last), M(typeof(DispatchResearchUi.P_Tab), "Finalizer"));
+            // the research tab's project nodes: which node a click hit (exact, from the button's own result) and where to draw the queue numbers
+            patch("Widgets.CustomButtonText", ResolveNodeButton(), M(typeof(DispatchResearchUi.P_Node), "Prefix"), M(typeof(DispatchResearchUi.P_Node), "Postfix"), null);
+            patch("MainTabWindow_Research.DrawBottomRow", AccessTools.Method(typeof(MainTabWindow_Research), "DrawBottomRow"),
+                M(typeof(DispatchResearchUi.P_Row), "Prefix"), M(typeof(DispatchResearchUi.P_Row), "Postfix"), null);
+            // the player's Stop is remembered (queue and auto-pick stay off); starting any project forgets it
+            patch("ResearchManager.StopProject", AccessTools.Method(typeof(ResearchManager), "StopProject"), M(typeof(P_Stop), "Prefix"), M(typeof(P_Stop), "Postfix"), null);
+            patch("ResearchManager.SetCurrentProject", AccessTools.Method(typeof(ResearchManager), "SetCurrentProject"), null, M(typeof(P_Start), "Postfix"), null);
             Dispatch.OnTick(OnTick);
+        }
+
+        static MethodBase ResolveNodeButton()
+        {
+            try
+            {
+                foreach (var m in typeof(Widgets).GetMethods(BindingFlags.Public | BindingFlags.Static))
+                {
+                    if (m.Name != "CustomButtonText" || m.ReturnType != typeof(bool)) continue;
+                    var ps = m.GetParameters();
+                    if (ps.Length > 0 && ps[0].ParameterType == typeof(UnityEngine.Rect).MakeByRefType()) return m;
+                }
+            }
+            catch { }
+            return null;
+        }
+
+        static class P_Stop
+        {
+            static void Prefix(ResearchManager __instance, ResearchProjectDef __0, out bool __state)
+            {
+                __state = false;
+                try { __state = __0 != null && __0.knowledgeCategory == null && ReferenceEquals(__instance.GetProject(), __0); } catch { }
+            }
+            static void Postfix(ResearchManager __instance, bool __state)
+            {
+                if (!__state) return;
+                try { if (DispatchEngine.Observing && Current.Game != null && __instance.GetProject() == null) SetStopped(true); }
+                catch (Exception e) { DispatchEngine.Fail("Research.Stop", e); }
+            }
+        }
+
+        static class P_Start
+        {
+            static void Postfix(ResearchProjectDef __0)
+            {
+                try { if (__0 != null && __0.baseCost > 0f && Current.Game != null) ClearStopped(); }
+                catch (Exception e) { DispatchEngine.Fail("Research.Start", e); }
+            }
         }
 
         // ============================================================================================================ tests

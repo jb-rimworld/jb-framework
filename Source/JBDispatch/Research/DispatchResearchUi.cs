@@ -2,6 +2,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Text;
 using HarmonyLib;
 using RimWorld;
 using UnityEngine;
@@ -65,6 +66,12 @@ namespace JBDispatch
                 Text.Font = GameFont.Small;
                 y = Note(x, y, w, draw, DispatchText.T("JBD.Research.Intro", "No pausing window for finished projects, a queue that keeps the benches busy, and one summary instead of twelve letters."));
 
+                if (DispatchResearch.Stopped)
+                {
+                    y = Note(x, y, w, draw, DispatchText.T("JBD.Research.Note.Stopped", "You stopped the research. The queue and the auto-pick stay off until you start a project or resume."));
+                    if (draw && Widgets.ButtonText(new Rect(x, y, 180f, 26f), DispatchText.T("JBD.Research.Panel.Resume", "Resume research"))) DispatchResearch.Resume();
+                    y += 32f;
+                }
                 y = Drop(x, y, w, draw, DispatchText.T("JBD.Research.Popup", "Finished-project window"), DispatchResearchSettings.Popup,
                     new[] { DispatchResearchPopup.Notification, DispatchResearchPopup.Silent, DispatchResearchPopup.Vanilla },
                     v => v == DispatchResearchPopup.Notification ? DispatchText.T("JBD.Research.Popup.Notification", "Notification (no pause)") : v == DispatchResearchPopup.Silent ? DispatchText.T("JBD.Research.Popup.Silent", "Drop it (history only)") : DispatchText.T("JBD.Research.Popup.Vanilla", "Keep the vanilla window"),
@@ -98,7 +105,9 @@ namespace JBDispatch
                     y = Check(x, y, w, draw, DispatchText.T("JBD.Research.Prereqs", "Queuing a project also queues what it still needs"), DispatchResearchSettings.QueueWithPrereqs, false, v => DispatchResearchSettings.QueueWithPrereqs = v, null);
                 }
                 y = Check(x, y, w, draw, DispatchText.T("JBD.Research.AutoPick", "Pick a project when nothing is researched"), DispatchResearchSettings.AutoPick && !compat.AutoPickDeferred, compat.AutoPickDeferred, v => DispatchResearchSettings.AutoPick = v,
-                    !compat.AutoPickDeferred ? null : compat.ResearchWhatever ? DispatchText.T("JBD.Research.Note.AutoPick", "Research Whatever does this.") : DispatchText.T("JBD.Research.Note.AutoPickRimling", "Rimling does this."));
+                    !compat.AutoPickDeferred ? null : compat.ResearchWhatever ? DispatchText.T("JBD.Research.Note.AutoPick", "Research Whatever does this.")
+                        : compat.RimlingAssist ? DispatchText.T("JBD.Research.Note.AutoPickRimling", "Rimling does this.")
+                        : DispatchText.T("JBD.Research.Note.AutoPickQueueMod", "Off: {0} runs the research queue, so Dispatch leaves picking to it.", compat.QueueReason));
                 if (DispatchResearchSettings.AutoPick && !compat.AutoPickDeferred)
                     y = Drop(x, y, w, draw, DispatchText.T("JBD.Research.Strategy", "Pick rule"), DispatchResearchSettings.Strategy,
                         new[] { DispatchResearchPick.CheapestRemaining, DispatchResearchPick.Cheapest, DispatchResearchPick.Random },
@@ -170,159 +179,222 @@ namespace JBDispatch
         }
 
         // ============================================================================================================ research tab
-        internal struct TabState { public bool Active, Click, Front; }
+        internal struct TabState { public bool Active; }
 
-        static AccessTools.FieldRef<MainTabWindow_Research, ResearchProjectDef> selected;
-        static bool selectedTried;
-
-        static ResearchProjectDef Selected(MainTabWindow_Research w)
-        {
-            if (!selectedTried)
-            {
-                selectedTried = true;
-                try { selected = AccessTools.FieldRefAccess<MainTabWindow_Research, ResearchProjectDef>("selectedProject"); } catch { selected = null; }
-            }
-            return selected == null ? null : selected(w);
-        }
+        // One draw pass of the vanilla research tab (inTab). A shift, ctrl or cmd click is recognised exactly: on the MouseUp that arms it
+        // (upArmed), the project node's own button reports that it was clicked (nodeClicked, from Widgets.CustomButtonText), and the bottom
+        // row drawn right after it names the project (clickedProject). Nothing else in the tab (tabs, hidden projects, the sidebar) can queue.
+        static bool inTab, upArmed, upFront, nodeClicked;
+        static ResearchProjectDef clickedProject;
+        static Rect lastNodeRect;
+        static readonly Dictionary<ResearchProjectDef, int> badgeIndex = new Dictionary<ResearchProjectDef, int>();
+        static List<string> badgeFor;
+        /// <summary>Tests: when set, the draw pass records the screen rectangle of every project node here.</summary>
+        internal static Dictionary<ResearchProjectDef, Rect> TestNodeScreen;
+        /// <summary>Tests: the screen rectangle of the queue chip in the last draw pass.</summary>
+        internal static Rect TestChipScreen;
 
         static bool TabActive(MainTabWindow_Research w)
             => w != null && w.GetType() == typeof(MainTabWindow_Research) && DispatchEngine.Intercepting && DispatchResearchSettings.Queue
                && DispatchResearchSettings.QueueUi && !DispatchResearchCompat.Current.QueueDeferred;
+
+        static void EndPass() { inTab = false; upArmed = false; nodeClicked = false; clickedProject = null; }
 
         internal static class P_Tab
         {
             static void Prefix(MainTabWindow_Research __instance, Rect __0, out TabState __state)
             {
                 __state = default;
-                try { __state = TabPrefix(__instance, __0); } catch (Exception e) { DispatchEngine.Fail("Research.TabPrefix", e); }
+                try { __state = TabPrefix(__instance, __0); } catch (Exception e) { EndPass(); DispatchEngine.Fail("Research.TabPrefix", e); }
             }
             static void Postfix(MainTabWindow_Research __instance, Rect __0, TabState __state)
             {
-                if (!__state.Active) return;
-                try { TabPostfix(__instance, __0, __state); } catch (Exception e) { DispatchEngine.Fail("Research.TabPostfix", e); }
+                if (!__state.Active) { EndPass(); return; }
+                try { TabPostfix(__0); } catch (Exception e) { DispatchEngine.Fail("Research.TabPostfix", e); }
+                finally { EndPass(); }
+            }
+            static Exception Finalizer(Exception __exception) { EndPass(); return __exception; }
+        }
+
+        /// <summary>Widgets.CustomButtonText: the project nodes. Cheap outside the research tab (one static flag).</summary>
+        internal static class P_Node
+        {
+            static void Prefix(ref Rect __0)
+            {
+                if (!inTab) return;
+                lastNodeRect = __0; nodeClicked = false;
+            }
+            static void Postfix(bool __result)
+            {
+                if (upArmed && __result) nodeClicked = true;
+            }
+        }
+
+        /// <summary>MainTabWindow_Research.DrawBottomRow: called once per visible project node, right after its button.</summary>
+        internal static class P_Row
+        {
+            static void Prefix(ResearchProjectDef __1)
+            {
+                if (!upArmed) return;
+                if (nodeClicked && clickedProject == null) clickedProject = __1;
+                nodeClicked = false;
+            }
+            static void Postfix(ResearchProjectDef __1)
+            {
+                if (!inTab) return;
+                try { AfterNode(__1); } catch { }
             }
         }
 
         static TabState TabPrefix(MainTabWindow_Research w, Rect inRect)
         {
+            EndPass();
             var st = new TabState();
             if (!TabActive(w)) return st;
-            st.Active = true;
-            var ev = Event.current;
-            if (ev == null || ev.type != EventType.MouseDown || ev.button != 0) return st;
+            st.Active = true; inTab = true;
             var names = DispatchResearch.Names();
-            var panel = PanelRect(inRect, names.Count);
-            if (panel.Contains(ev.mousePosition)) { PanelClick(panel, names); ev.Use(); st.Active = true; return st; }
-            if (!(ev.shift || ev.control)) return st;
-            float left = Mathf.Max(270f, inRect.width * 0.22f) + 10f;
-            if (ev.mousePosition.x > left && ev.mousePosition.y > 36f) { st.Click = true; st.Front = !ev.shift; }
+            if (!ReferenceEquals(names, badgeFor))
+            {
+                badgeFor = names; badgeIndex.Clear();
+                for (int i = 0; i < names.Count; i++) { var d = DispatchResearch.Resolve(names[i]); if (d != null) badgeIndex[d] = i + 1; }
+            }
+            var ev = Event.current;
+            if (ev != null && ev.type == EventType.MouseUp && (ev.shift || ev.control || ev.command) && (ev.button == 0 || (ev.button == 1 && ev.control)))
+            {
+                float left = Mathf.Max(270f, inRect.width * 0.22f) + 10f;
+                if (ev.mousePosition.x > left) { upArmed = true; upFront = !ev.shift; }   // shift toggles; ctrl or cmd (macOS) puts it first
+            }
             return st;
         }
 
-        static void TabPostfix(MainTabWindow_Research w, Rect inRect, TabState st)
+        static void TabPostfix(Rect inRect)
         {
-            if (st.Click && Event.current != null && Event.current.type == EventType.Used)
-            {
-                var sel = Selected(w);
-                if (sel != null) Handle(sel, st.Front);
-            }
-            DrawPanel(inRect);
+            if (upArmed && clickedProject != null) Click(clickedProject, upFront);
+            DrawChip(inRect);
         }
 
-        /// <summary>A shift-click (<paramref name="front"/> false: toggle) or ctrl-click (front) on a project in the research tab.</summary>
+        static void AfterNode(ResearchProjectDef project)
+        {
+            var ev = Event.current;
+            if (ev == null || ev.type != EventType.Repaint) return;
+            if (TestNodeScreen != null) { var off = UI.MousePositionOnUIInverted - ev.mousePosition; TestNodeScreen[project] = new Rect(lastNodeRect.x + off.x, lastNodeRect.y + off.y, lastNodeRect.width, lastNodeRect.height); }
+            if (badgeIndex.Count == 0 || !badgeIndex.TryGetValue(project, out int n)) return;
+            var r = new Rect(lastNodeRect.xMax - 24f, lastNodeRect.y - 8f, 26f, 17f);
+            var font = Text.Font; var anchor = Text.Anchor; var col = GUI.color;
+            try
+            {
+                Widgets.DrawBoxSolid(r, new Color(0.08f, 0.08f, 0.1f, 0.95f));
+                GUI.color = new Color(0.95f, 0.8f, 0.3f, 1f); Widgets.DrawBox(r, 1);
+                Text.Font = GameFont.Tiny; Text.Anchor = TextAnchor.MiddleCenter; GUI.color = Color.white;
+                Widgets.Label(r, n.ToString(CultureInfo.InvariantCulture));
+            }
+            finally { Text.Font = font; Text.Anchor = anchor; GUI.color = col; }
+        }
+
+        /// <summary>A shift-click (<paramref name="front"/> false: toggle) or ctrl/cmd-click (front) on a project node: asks first when vanilla would warn about missing memes.</summary>
+        internal static void Click(ResearchProjectDef def, bool front)
+        {
+            bool removing = !front && DispatchResearch.Names().Contains(def.defName);
+            if (!removing && DispatchResearch.QueueActive)
+            {
+                var lines = new List<(BuildableDef, List<string>)>();
+                foreach (var d in DispatchResearch.ChainFor(def)) lines.AddRange(DispatchResearch.MissingMemes(d));
+                if (lines.Count > 0)
+                {
+                    var sb = new StringBuilder();
+                    sb.Append("ResearchProjectHasDefsWithMissingMemes".Translate(def.LabelCap)).Append(':').AppendLine();
+                    foreach (var (buildable, memes) in lines) sb.AppendLine().Append("  - ").Append(buildable.LabelCap.Resolve()).Append(" (").Append(string.Join(", ", memes)).Append(')');
+                    SoundDefOf.Tick_Low.PlayOneShotOnCamera();
+                    Find.WindowStack.Add(Dialog_MessageBox.CreateConfirmation(sb.ToString(), () => Handle(def, front)));
+                    return;
+                }
+            }
+            Handle(def, front);
+        }
+
+        /// <summary>Queues (<paramref name="front"/> false: toggle) or puts first a project. The queue panel and the numbers on the nodes are the feedback; only refusals say something.</summary>
         internal static void Handle(ResearchProjectDef def, bool front)
         {
             string label = def.LabelCap.Resolve();
             if (!front && DispatchResearch.Names().Contains(def.defName))
             {
                 DispatchResearch.Dequeue(def.defName);
-                Say(DispatchText.T("JBD.Research.Msg.Removed", "Removed from the research queue: {0}", label), false);
+                Tick();
                 return;
             }
             var r = DispatchResearch.Add(def, front);
-            int n = DispatchResearch.Names().Count;
             switch (r)
             {
-                case DispatchResearchQueueResult.Added: Say(DispatchText.T("JBD.Research.Msg.Added", "Queued: {0} ({1} in the queue)", label, n), false); break;
-                case DispatchResearchQueueResult.Moved: Say(DispatchText.T("JBD.Research.Msg.Moved", "Now first in the queue: {0}", label), false); break;
+                case DispatchResearchQueueResult.Added: case DispatchResearchQueueResult.Moved: Tick(); break;
                 case DispatchResearchQueueResult.AlreadyQueued: break;
-                case DispatchResearchQueueResult.AlreadyCurrent: Say(DispatchText.T("JBD.Research.Msg.Current", "{0} is being researched right now.", label), true); break;
-                case DispatchResearchQueueResult.Full: Say(DispatchText.T("JBD.Research.Msg.Full", "The research queue is full ({0}).", DispatchResearchSettings.QueueMax), true); break;
-                default: Say(DispatchText.T("JBD.Research.Msg.Refused", "{0} cannot be queued.", label), true); break;
+                case DispatchResearchQueueResult.AlreadyCurrent: Reject(DispatchText.T("JBD.Research.Msg.Current", "{0} is being researched right now.", label)); break;
+                case DispatchResearchQueueResult.Full: Reject(DispatchText.T("JBD.Research.Msg.Full", "The research queue is full ({0}).", DispatchResearchSettings.QueueMax)); break;
+                default: Reject(DispatchText.T("JBD.Research.Msg.Refused", "{0} cannot be queued.", label)); break;
             }
         }
 
-        static void Say(string text, bool reject)
+        static void Tick() { try { SoundDefOf.Tick_High.PlayOneShotOnCamera(); } catch { } }
+
+        static void Reject(string text)
         {
-            try
-            {
-                if (reject) Messages.Message(text, MessageTypeDefOf.RejectInput, false);
-                else { SoundDefOf.Tick_High.PlayOneShotOnCamera(); Messages.Message(text, MessageTypeDefOf.SilentInput, false); }
-            }
-            catch { }
+            try { Messages.Message(text, MessageTypeDefOf.RejectInput, false); } catch { }
         }
 
-        // ---- the queue panel (cached lines, rebuilt only when the queue, the running project or its percent changes)
-        static string linesKey; static string[] lines = new string[0]; static string header = "";
-
-        static Rect PanelRect(Rect inRect, int rows)
+        // ---- the queue chip: one line in the empty part of the tab strip (never over the tree), details in a menu
+        static Rect ChipRect(Rect inRect)
         {
-            float w = Mathf.Min(420f, inRect.width * 0.4f);
-            float h = rows == 0 ? 26f : 30f + rows * 22f + 6f;
-            return new Rect(inRect.xMax - w - 8f, inRect.yMax - h - 8f, w, h);
+            float left = Mathf.Max(270f, inRect.width * 0.22f);
+            float baseX = left + 10f, maxX = inRect.xMax - 200f - 4f, baseW = maxX - baseX;
+            int n = Math.Max(1, DefDatabase<ResearchTabDef>.AllDefsListForReading.Count);
+            if (baseW < 200f || Mathf.CeilToInt(n * 100f / baseW) > 1) return Rect.zero;   // the tabs wrap into rows: no room we know of
+            float tabW = Mathf.Min(200f, (baseW + (n - 1) * 10f) / n);
+            float end = baseX + (n - 1) * (tabW - 10f) + tabW;
+            float x0 = end + 12f, x1 = maxX - 6f;
+            float w = Mathf.Min(340f, x1 - x0);
+            return w < 120f ? Rect.zero : new Rect(x1 - w, 5f, w, 24f);
         }
 
-        static void PanelClick(Rect panel, List<string> names)
+        static void DrawChip(Rect inRect)
         {
-            if (names.Count == 0) return;
-            if (ClearRect(panel).Contains(Event.current.mousePosition)) { DispatchResearch.ClearQueue(); return; }
-            for (int i = 0; i < names.Count; i++)
-                if (XRect(panel, i).Contains(Event.current.mousePosition)) { DispatchResearch.Dequeue(names[i]); return; }
-        }
-
-        static Rect ClearRect(Rect p) => new Rect(p.xMax - 64f, p.y + 4f, 58f, 22f);
-        static Rect XRect(Rect p, int i) => new Rect(p.xMax - 26f, p.y + 30f + i * 22f + 1f, 20f, 20f);
-
-        static void Rebuild(List<string> names)
-        {
-            var cur = Find.ResearchManager?.GetProject();
-            int pct = cur == null ? -1 : Mathf.RoundToInt(cur.ProgressPercent * 100f);
-            string key = string.Join(",", names) + "|" + (cur?.defName ?? "") + "|" + pct;
-            if (key == linesKey) return;
-            linesKey = key;
-            header = cur != null
-                ? DispatchText.T("JBD.Research.Panel.Now", "Now: {0} ({1}%)", cur.LabelCap.Resolve(), pct)
-                : DispatchText.T("JBD.Research.Panel.Title", "Research queue");
-            lines = new string[names.Count];
-            for (int i = 0; i < names.Count; i++)
-                lines[i] = (i + 1) + ". " + (DispatchResearch.Resolve(names[i])?.LabelCap.Resolve() ?? names[i]);
-        }
-
-        static void DrawPanel(Rect inRect)
-        {
+            var r = ChipRect(inRect);
+            if (r.width <= 0f) { TestChipScreen = Rect.zero; return; }
             var names = DispatchResearch.Names();
-            Rebuild(names);
-            var p = PanelRect(inRect, names.Count);
+            bool stopped = DispatchResearch.Stopped;
+            string text;
+            if (stopped) text = DispatchText.T("JBD.Research.Chip.Stopped", "Research stopped: queue and auto-pick paused");
+            else if (names.Count > 0) text = DispatchText.T("JBD.Research.Chip.Next", "Queue: {0}, next: {1}", names.Count, DispatchResearch.Resolve(names[0])?.LabelCap.Resolve() ?? names[0]);
+            else text = DispatchText.T("JBD.Research.Chip.Empty", "Queue: empty (shift+click a project)");
             var font = Text.Font; var anchor = Text.Anchor; var col = GUI.color;
             try
             {
+                Widgets.DrawBoxSolid(r, stopped ? new Color(0.28f, 0.16f, 0.06f, 0.92f) : new Color(0.08f, 0.08f, 0.1f, 0.85f));
+                GUI.color = stopped ? new Color(0.95f, 0.65f, 0.25f, 1f) : new Color(1f, 1f, 1f, 0.35f);
+                Widgets.DrawBox(r, 1);
+                GUI.color = names.Count == 0 && !stopped ? new Color(1f, 1f, 1f, 0.7f) : Color.white;
                 Text.Font = GameFont.Small; Text.Anchor = TextAnchor.MiddleLeft;
-                Widgets.DrawBoxSolid(p, new Color(0.08f, 0.08f, 0.1f, 0.85f));
-                if (names.Count == 0)
-                {
-                    GUI.color = new Color(1f, 1f, 1f, 0.7f);
-                    Widgets.Label(new Rect(p.x + 6f, p.y, p.width - 12f, p.height), DispatchText.T("JBD.Research.Panel.Hint", "Shift+click queues a project, ctrl+click puts it first"));
-                    return;
-                }
-                Widgets.Label(new Rect(p.x + 6f, p.y + 2f, p.width - 76f, 26f), header);
-                if (Widgets.ButtonText(ClearRect(p), DispatchText.T("JBD.Research.Panel.Clear", "Clear"))) { }
-                for (int i = 0; i < lines.Length; i++)
-                {
-                    Widgets.Label(new Rect(p.x + 6f, p.y + 30f + i * 22f, p.width - 36f, 22f), lines[i]);
-                    GUI.DrawTexture(XRect(p, i).ContractedBy(3f), TexButton.CloseXSmall);
-                }
+                Widgets.Label(new Rect(r.x + 6f, r.y, r.width - 10f, r.height), text.Truncate(r.width - 14f));
+                Widgets.DrawHighlightIfMouseover(r);
+                TooltipHandler.TipRegion(r, DispatchResearch.StatusLine() + "\n\n" + DispatchText.T("JBD.Research.Menu.Hint", "Shift+click a project queues it; ctrl or cmd+click puts it first."));
+                if (Widgets.ButtonInvisible(r)) OpenMenu();
+                var ev = Event.current;
+                if (ev != null && ev.type == EventType.Repaint) { var off = UI.MousePositionOnUIInverted - ev.mousePosition; TestChipScreen = new Rect(r.x + off.x, r.y + off.y, r.width, r.height); }
             }
             finally { Text.Font = font; Text.Anchor = anchor; GUI.color = col; }
+        }
+
+        internal static void OpenMenu()
+        {
+            var opts = new List<FloatMenuOption>();
+            var names = new List<string>(DispatchResearch.Names());
+            if (DispatchResearch.Stopped) opts.Add(new FloatMenuOption(DispatchText.T("JBD.Research.Menu.Resume", "Resume research (queue and auto-pick)"), DispatchResearch.Resume));
+            for (int i = 0; i < names.Count; i++)
+            {
+                string n = names[i];
+                opts.Add(new FloatMenuOption(DispatchText.T("JBD.Research.Menu.Remove", "Remove {0}. {1}", i + 1, DispatchResearch.Resolve(n)?.LabelCap.Resolve() ?? n), () => DispatchResearch.Dequeue(n)));
+            }
+            if (names.Count > 0) opts.Add(new FloatMenuOption(DispatchText.T("JBD.Research.Menu.Clear", "Clear the queue"), DispatchResearch.ClearQueue));
+            if (opts.Count == 0) opts.Add(new FloatMenuOption(DispatchText.T("JBD.Research.Menu.Hint", "Shift+click a project queues it; ctrl or cmd+click puts it first."), null) { Disabled = true });
+            Find.WindowStack.Add(new FloatMenu(opts));
         }
     }
 }
