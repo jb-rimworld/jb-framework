@@ -18,7 +18,12 @@ Steps (all checks run, then the first failing group stops before anything is cop
                Guard/<v>/Assemblies/*.Guard.dll exists, binds to neither the framework nor Harmony, has no test code, and carries the
                framework's Workshop id once About/PublishedFileId.txt of the framework exists (placeholder before: warning).
                The framework itself (a folder with build/Identity.props): built for 1.7 AND 1.6, `tools/public_api.py check` must pass (the
-               public API is additive only), and the copy leaves out sample/, build/, api/, TestMod/, guard/ and API.md.
+               public API is additive only), and the copy leaves out sample/, build/, api/, TestMod/, guard/, standalone/ and API.md.
+  Two-step release of the framework (Dispatch ships in TWO Workshop items, one tree): step 1 = this script on the framework, step 2 =
+               tools/package_dispatch.py (the standalone "Dispatch", sources in standalone/ + Source/JBDispatchGate, never in the framework
+               package). `--with-dispatch` (framework only) runs step 2 right after the copy: it builds <release-root>/Upload/Dispatch,
+               compares JBDispatch.dll and every shared asset byte for byte with the framework copy just made, and (real run) writes
+               <release-root>/Jobs/<date>-Dispatch/job.json (a WPub "create" job until standalone/About/PublishedFileId.txt exists).
   3 freeze     freeze16.py --check (1.6 byte-identical to Source/Frozen16.sha256); About lists 1.6 but no manifest = error.
   4 layout     LoadFolders.xml (v1.6 if About lists 1.6, v1.7; every listed folder exists), no content dirs in the mod root, About fields
                (packageId, name, author, supportedVersions, modVersion == version), PublishedFileId numeric, Preview.png < 1,000,000 bytes.
@@ -49,8 +54,8 @@ FORBIDDEN_STRINGS = ["JBFramework.Testing", "KitTestRunner", "KitTestSuite", "Ki
                      "HearthTestRunner"]
 # the framework DLL names its test assembly in [InternalsVisibleTo("JBFramework.Testing")]: that one string is allowed there
 FRAMEWORK_ALLOWED_STRINGS = {"JBFramework.Testing"}
-FRAMEWORK_EXCLUDES = ["/sample/", "/build/", "/api/", "/TestMod/", "/src/", "/docs/", "/guard/", "/API.md"]
-FRAMEWORK_ROOT_ALLOWED = {"sample", "build", "api", "TestMod", "docs", "guard", "API.md"}
+FRAMEWORK_EXCLUDES = ["/sample/", "/build/", "/api/", "/TestMod/", "/src/", "/docs/", "/guard/", "/standalone/", "/API.md"]
+FRAMEWORK_ROOT_ALLOWED = {"sample", "build", "api", "TestMod", "docs", "guard", "standalone", "API.md"}
 RSYNC_EXCLUDES = ["/Source/", "/Workshop/", "/tools/", "obj/", "bin/", ".git/", "*.csproj", "_frozen16/", "*.pre-kit", "*.pdb", ".DS_Store",
                   ".gitignore", ".gitattributes"]
 TEX_TAGS = {"texPath", "uiIconPath", "iconPath"}
@@ -463,7 +468,7 @@ def step_copy(mod, dest, R, dry):
         for x in ds + fs:
             r = os.path.normpath(os.path.join(rel, x))
             if x in ("obj", "bin", ".git", "_frozen16", ".DS_Store", ".gitignore") or x.endswith((".csproj", ".pre-kit", ".pdb")) or r in ("Source", "Workshop", "tools"): bad.append(r)
-            if is_framework(mod) and r in ("sample", "build", "api", "TestMod", "src", "API.md"): bad.append(r)
+            if is_framework(mod) and r in ("sample", "build", "api", "TestMod", "src", "standalone", "API.md"): bad.append(r)
         n += len(fs)
     if bad: R.err("excluded names in the copy: " + ", ".join(bad[:10]))
     for d, _, fs in os.walk(os.path.join(mod, "1.6")):
@@ -480,6 +485,34 @@ def step_copy(mod, dest, R, dry):
                     if hits: R.err(f"copy: {f} contains test code {hits}")
     if not any(e.startswith("[copy]") for e in R.errors): R.ok(f"{n} files copied to {dest}")
     return not any(e.startswith("[copy]") for e in R.errors)
+
+
+def step_dispatch(mod, rroot, fwcopy, a, dry, R):
+    """Step 2 of the two-step release: the standalone Dispatch package (tools/package_dispatch.py), checked against the framework copy."""
+    R.group = "dispatch"
+    out = os.path.join(rroot, "Upload", "Dispatch")
+    if dry:
+        R.ok(f"dry: would run package_dispatch.py --out {out} --framework-package {fwcopy}"); return
+    cmd = [sys.executable, "-I", os.path.join(HERE, "package_dispatch.py"), "--out", out, "--framework-package", fwcopy, "--no-build"]
+    p = subprocess.run(cmd, capture_output=True, text=True)
+    for l in (p.stdout + p.stderr).splitlines()[-6:]: print("   ", l)
+    if p.returncode: R.err(f"package_dispatch.py exit {p.returncode}"); return
+    pidf = os.path.join(mod, "standalone", "About", "PublishedFileId.txt")
+    item = {"id": int(open(pidf).read().strip()), "name": "Dispatch"} if os.path.isfile(pidf) else \
+        {"create": True, "name": "Dispatch", "title": "Dispatch – Notification Center (Letters, Messages, Research)", "preview": os.path.join(out, "About", "Preview.png")}
+    item["changenote"] = f"Dispatch {version_of_dispatch()}"
+    item["content"] = out
+    item["tags"] = ["Mod", "1.7", "1.6"]
+    jdir = os.path.join(rroot, "Jobs", f"{a.get('--date') or datetime.date.today().isoformat()}-Dispatch")
+    os.makedirs(jdir, exist_ok=True)
+    jp = os.path.join(jdir, "job.json")
+    json.dump({"items": [item]}, open(jp, "w", encoding="utf-8"), indent=1, ensure_ascii=False)
+    R.ok(f"Dispatch package {out} (identical with the framework copy); job {jp}")
+
+
+def version_of_dispatch():
+    s = open(os.path.join(HERE, "..", "build", "JBDispatch.props"), encoding="utf-8").read()
+    return re.search(r"<JBDispatchVersion>([^<]*)</JBDispatchVersion>", s).group(1).strip()
 
 
 def make_job(mod, about, dest, note, a):
@@ -506,7 +539,7 @@ def make_job(mod, about, dest, note, a):
 
 
 def main(argv):
-    flags = {"--dry", "--no-build", "--desc", "--gallery", "--title", "--no-wpub-dry", "--strict"}
+    flags = {"--dry", "--no-build", "--desc", "--gallery", "--title", "--no-wpub-dry", "--strict", "--with-dispatch"}
     valued = {"--version", "--release-root", "--date", "--changenote", "--csproj"}
     a, pos, it = {}, [], iter(argv[1:])
     for x in it:
@@ -534,6 +567,10 @@ def main(argv):
 
     dest = os.path.join(rroot, "Upload", name)
     if not step_copy(mod, dest, R, dry): return summary(R, a)
+    if "--with-dispatch" in a:
+        if not is_framework(mod): print("--with-dispatch is for the framework only"); return 2
+        step_dispatch(mod, rroot, dest, a, dry, R)
+        if R.errors: return summary(R, a)
     R.group = "job"
     job = make_job(mod, about, dest, note, a)
     jdir = os.path.join(rroot, "Jobs", f"{a.get('--date') or datetime.date.today().isoformat()}-{name}")

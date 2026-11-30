@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LanguageData>
+  <JBDispatchGate.Title>Dispatch: JB Framework is too old</JBDispatchGate.Title>
+  <JBDispatchGate.TooOld>Dispatch (the notification center) does nothing right now, because your JB Framework is too old (API level {0}, Dispatch needs {1}).\n\nUpdate JB Framework (Steam does this automatically; restart the game once it has) or switch it off to use the standalone Dispatch mod instead.\n\nYou do not need both. The framework brings Dispatch itself.</JBDispatchGate.TooOld>
+</LanguageData>

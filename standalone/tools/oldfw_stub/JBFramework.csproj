@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Test-only (tools/dispatch_standalone.sh oldfw). Never shipped. SPDX-License-Identifier: MIT -->
+  <PropertyGroup>
+    <AssemblyName>JBFramework</AssemblyName>
+    <TargetFramework>net10.0</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
+    <GenerateDependencyFile>false</GenerateDependencyFile>
+    <DebugType>none</DebugType>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <OutputPath>$(MSBuildProjectDirectory)/bin/1.7/Assemblies/</OutputPath>
+  </PropertyGroup>
+</Project>
