@@ -246,6 +246,31 @@ namespace JBDispatch
             return true;
         }
 
+        /// <summary>
+        /// The classic letter column (setting): vanilla drew every letter; this draws the Dispatch button (unread count, click opens the
+        /// drawer, right click marks everything read) right above them and moves lastTopYInt above it, so alerts stack on top and the
+        /// drawer stays reachable. Called from the LettersOnGUI postfix.
+        /// </summary>
+        public static void DrawClassicButton(LetterStack stack, float baseY)
+        {
+            if (stack == null || Event.current == null) return;
+            if (lastTopY == null) lastTopY = AccessTools.FieldRefAccess<LetterStack, float>("lastTopYInt");
+            EnsureCache();
+            float right = UI.screenWidth - RightMargin;
+            float y = lastTopY(stack) - ButtonH;   // vanilla's top already holds its 12 px gap
+            var br = new Rect(right - PillW, y, PillW, ButtonH);
+            ButtonRect = br;
+            DrawButton(br, Time.realtimeSinceStartup);
+            y -= 6f;
+            lastTopY(stack) = y;
+            LastTop = y;
+            LastBaseY = baseY;
+            LastRailLeft = br.x;
+            LastRailRect = br;
+            LastPills = 0; LastLetters = stack.LettersListForReading.Count;
+            LastFrame = Time.frameCount;
+        }
+
         static void DrawToastBar(Rect tile, DispatchLaneEntry e, float toastSeconds)
         {
             float frac = Mathf.Clamp01(e.ToastRemaining / Mathf.Max(1f, toastSeconds));

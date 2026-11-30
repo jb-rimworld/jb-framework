@@ -495,7 +495,7 @@ def step_dispatch(mod, rroot, fwcopy, a, dry, R):
     out = os.path.join(rroot, "Upload", "Dispatch")
     if dry:
         R.ok(f"dry: would run package_dispatch.py --out {out} --framework-package {fwcopy}"); return
-    cmd = [sys.executable, "-I", os.path.join(HERE, "package_dispatch.py"), "--out", out, "--framework-package", fwcopy, "--no-build"]
+    cmd = [sys.executable, "-I", os.path.join(HERE, "package_dispatch.py"), "--out", out, "--framework-package", fwcopy, "--no-build", "--build-gate"]   # the framework build made JBDispatch.dll; the gate is built here
     p = subprocess.run(cmd, capture_output=True, text=True)
     for l in (p.stdout + p.stderr).splitlines()[-6:]: print("   ", l)
     if p.returncode: R.err(f"package_dispatch.py exit {p.returncode}"); return

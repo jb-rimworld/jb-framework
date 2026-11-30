@@ -194,6 +194,9 @@ namespace JBDispatch
 
         // ============================================================================================================ messages
         static readonly Dictionary<long, string> msgSourceCache = new Dictionary<long, string>();
+        // def → (real time, cached source) of the last walk: over the budget a burst of the same def takes the source its walked
+        // messages had a moment ago instead of "unknown" (so it still folds, and the source's per-kind rules still match)
+        static readonly Dictionary<ushort, (float at, string src)> lastWalkByDef = new Dictionary<ushort, (float, string)>();
         static int walksThisSecond; static float walkSecond = -1f;
         /// <summary>Stack walks for messages per real second (contract: 20).</summary>
         public const int MessageWalkBudget = 20;
@@ -230,17 +233,24 @@ namespace JBDispatch
             Assembly srcAsm = null;
             string cachedSource = null;
             if (src == null && DispatchIncidentContext.Current != null) src = OwnMod(DispatchIncidentContext.Current.modContentPack);
-            else if (src == null && c.Step != "tag")
+            else if (src == null)   // tagged messages too: the tag gives category and kind, the walk gives the real source
             {
                 long key = MessageKey(msg);
+                ushort defKey = def?.shortHash ?? 0;
                 if (msgSourceCache.TryGetValue(key, out cachedSource)) { }
                 else if (mayWalkStack && TakeWalkBudget())
                 {
                     srcAsm = WalkStack(out src);
-                    cachedSource = src?.PackageId ?? (srcAsm == null ? Vanilla : Unknown);
+                    cachedSource = src != null ? Strip(src.PackageId) : (srcAsm == null ? Vanilla : Unknown);   // stripped: PackById compares stripped ids
                     if (msgSourceCache.Count > 4000) msgSourceCache.Clear();
                     msgSourceCache[key] = cachedSource + "|" + (srcAsm?.GetName().Name ?? "");
                     cachedSource = msgSourceCache[key];
+                    lastWalkByDef[defKey] = (UnityEngine.Time.realtimeSinceStartup, cachedSource);
+                }
+                else if (mayWalkStack && lastWalkByDef.TryGetValue(defKey, out var lw) && UnityEngine.Time.realtimeSinceStartup - lw.at < 1f)
+                {
+                    cachedSource = lw.src;   // over budget within a burst: same def, same moment → most likely the same sender (not cached)
+                    BudgetInferred++;
                 }
                 else cachedSource = Unknown + "|";
             }
@@ -286,8 +296,14 @@ namespace JBDispatch
             return true;
         }
 
+        /// <summary>Messages over the walk budget that took the source of a walk of the same def a moment earlier (diagnosis, tests).</summary>
+        public static int BudgetInferred { get; private set; }
+
         /// <summary>Tests: forget the message source cache and the walk budget.</summary>
-        public static void ResetCaches() { msgSourceCache.Clear(); walksThisSecond = 0; walkSecond = -1f; }
+        public static void ResetCaches() { msgSourceCache.Clear(); lastWalkByDef.Clear(); walksThisSecond = 0; walkSecond = -1f; }
+
+        /// <summary>Tests: spends the whole walk budget of this real second (the next messages are over budget).</summary>
+        public static void SpendWalkBudgetForTests() { walkSecond = UnityEngine.Time.realtimeSinceStartup; walksThisSecond = MessageWalkBudget; }
 
         // ============================================================================================================ shared
         static void Finish(DispatchClass c, string defName, DispatchTier? suggested, DispatchTier floor, bool explicitTier)

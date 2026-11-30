@@ -151,12 +151,22 @@ namespace JBDispatch
         /// <summary>Auto focus is on right now (major threat on the current map).</summary>
         public static bool FocusAuto => DispatchStore.FocusAuto;
 
+        /// <summary>The game ended: drop every cached list (they point at the old game's letters and items).</summary>
+        internal static void ReleaseCaches()
+        {
+            lane.Clear();
+            tiles = new List<DispatchTile>();
+            tilesVersion = -1;
+            itemCache.Clear();
+            undo.Clear();
+        }
+
         // ============================================================================================================ actions
         /// <summary>Marks every item of a category read (null = all). Right click on a tile.</summary>
         public static void MarkRead(string category)
         {
-            foreach (var it in DispatchStore.All)
-                if (!it.Read && (category == null || it.Category == category) && (it.Kind != DispatchItemKind.Letter || it.Docked)) it.Read = true;
+            foreach (var it in DispatchStore.All.ToList())
+                if (!it.Read && (category == null || it.Category == category) && (it.Kind != DispatchItemKind.Letter || it.Docked)) DispatchStore.SetRead(it, true);
             DispatchStore.Touch();
         }
 
@@ -250,7 +260,7 @@ namespace JBDispatch
             if (item == null) return;
             if (item.Letter != null && Find.LetterStack.LettersListForReading.Contains(item.Letter))
             {
-                if (!item.Letter.CanDismissWithRightClick) { item.Read = true; DispatchStore.Touch(); return; }
+                if (!item.Letter.CanDismissWithRightClick) { DispatchStore.SetRead(item, true); DispatchStore.Touch(); return; }
                 Find.LetterStack.RemoveLetter(item.Letter);
             }
             item.Read = true; item.Dismissed = true;

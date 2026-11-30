@@ -18,8 +18,16 @@ namespace JBDispatch
         /// <summary>A burst ends this many real seconds after its last message.</summary>
         public const float BurstSeconds = 3f;
 
+        /// <summary>A repeat of the same text and target within this many real seconds is dropped (vanilla's live time of a line).</summary>
+        public const float RepeatSeconds = 13f;
+
         sealed class Burst { public int Count; public float Last; public Message Live; public Message First; }
         static readonly Dictionary<string, Burst> bursts = new Dictionary<string, Burst>();
+        // (text, target) → real time last seen, for messages Dispatch kept out of the live list (vanilla's duplicate check cannot see them)
+        static readonly Dictionary<long, float> recent = new Dictionary<long, float>();
+        static readonly List<long> recentDrop = new List<long>();
+        /// <summary>Repeats dropped by the duplicate check (diagnosis, tests).</summary>
+        public static int RepeatsDropped { get; private set; }
         [ThreadStatic] static bool own;
 
         static AccessTools.FieldRef<List<Message>> liveRef;
@@ -41,7 +49,7 @@ namespace JBDispatch
         /// <summary>The vanilla live message list (do not keep it).</summary>
         public static List<Message> Live => liveRef?.Invoke();
 
-        internal static void Reset() { bursts.Clear(); importantLive = 0; }
+        internal static void Reset() { bursts.Clear(); recent.Clear(); importantLive = 0; }
 
         /// <summary>Is this message player feedback that must stay untouched?</summary>
         public static bool IsFeedback(Message msg)
@@ -70,6 +78,7 @@ namespace JBDispatch
                 return true;
             }
             var mode = ModeFor(c);
+            if (mode != DispatchMessageMode.Show && IsRepeat(msg)) { RepeatsDropped++; return false; }
             switch (mode)
             {
                 case DispatchMessageMode.Show:
@@ -85,6 +94,48 @@ namespace JBDispatch
                 default:
                     return Fold(msg, historical, c);
             }
+        }
+
+        /// <summary>
+        /// Vanilla drops a message whose text and target equal a live line; lines Dispatch folds, badges or mutes are not live, so the
+        /// same check runs here over the last <see cref="RepeatSeconds"/> (a mod re-sending the same line every second makes one item, not
+        /// one archive entry per second that pushes older letters out of the History).
+        /// </summary>
+        static bool IsRepeat(Message msg)
+        {
+            long key = RepeatKey(msg);
+            float now = Time.realtimeSinceStartup;
+            if (recent.TryGetValue(key, out float last) && now - last < RepeatSeconds)
+            {
+                recent[key] = now;
+                return true;
+            }
+            if (recent.Count >= 256)
+            {
+                recentDrop.Clear();
+                foreach (var kv in recent) if (now - kv.Value >= RepeatSeconds) recentDrop.Add(kv.Key);
+                foreach (var k in recentDrop) recent.Remove(k);
+                if (recent.Count >= 1024) recent.Clear();
+            }
+            recent[key] = now;
+            return false;
+        }
+
+        static long RepeatKey(Message msg)
+        {
+            int h = 17;
+            string s = msg.text;
+            if (s != null) h = s.GetHashCode();
+            long t = 0;
+            var lt = msg.lookTargets;
+            if (lt != null && lt.IsValid)
+            {
+                var p = lt.PrimaryTarget;
+                if (p.HasThing) t = p.Thing.thingIDNumber;
+                else if (p.Cell.IsValid) t = ((long)p.Cell.x << 20) ^ (long)p.Cell.z ^ ((long)(p.Map?.uniqueID ?? -1) << 40);
+                else t = p.Tile.GetHashCode();
+            }
+            return ((long)h << 32) ^ t;
         }
 
         /// <summary>Postfix: Important and Critical live lines stay on top (and are never the oldest one vanilla drops).</summary>
@@ -121,9 +172,11 @@ namespace JBDispatch
             if (c.Tier == DispatchTier.Muted) return DispatchMessageMode.Mute;
             var s = DispatchSettings.Current;
             if (s.preset == DispatchPreset.Verbose) return DispatchMessageMode.Show;
-            if (DispatchStore.FocusActive || c.Tier == DispatchTier.Low) return DispatchMessageMode.Badge;
+            if (DispatchStore.FocusActive) return DispatchMessageMode.Badge;
+            // the player's explicit mode for the category wins over the Low-tier shortcut (the settings table offers it for every category)
             var rule = s.RuleOrNull(c.Category);
             if (rule != null && rule.mode >= 0 && rule.mode <= 3) return (DispatchMessageMode)rule.mode;
+            if (c.Tier == DispatchTier.Low) return DispatchMessageMode.Badge;
             return DispatchCategories.GetOrOther(c.Category).DefaultMessageMode;
         }
 

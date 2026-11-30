@@ -48,7 +48,7 @@ namespace JBDispatch
         static bool applied;
 
         // ============================================================================================================ public API
-        /// <summary>The queued projects (defNames), next first. A copy; empty while the engine is not running.</summary>
+        /// <summary>The queued projects (defNames), next first. A copy; kept while the engine is off (<see cref="QueueActive"/> says whether it drives research).</summary>
         public static IReadOnlyList<string> Queue => new List<string>(Names());
 
         /// <summary>True when the queue works: switched on, the engine intercepts, and no queue or panel mod is active.</summary>

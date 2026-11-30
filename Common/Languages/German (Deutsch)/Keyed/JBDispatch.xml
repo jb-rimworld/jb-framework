@@ -48,7 +48,7 @@
   <JBD.Set.AutoFocus>Fokusmodus schaltet sich bei einer großen Bedrohung selbst ein</JBD.Set.AutoFocus>
   <JBD.Set.Categories>Kategorien</JBD.Set.Categories>
   <JBD.Set.CategoriesDesc>Stufe oder Meldungsart anklicken, um sie zu ändern. (min.) heißt: Diese Kategorie geht nie unter Wichtig, weil sie dich einen Kolonisten kosten kann.</JBD.Set.CategoriesDesc>
-  <JBD.Set.ClassicRail>Klassische Briefspalte (keine Leiste; Dispatch sortiert und bündelt trotzdem)</JBD.Set.ClassicRail>
+  <JBD.Set.ClassicRail>Klassische Briefspalte (jeder Brief bleibt eine normale Kachel; der Dispatch-Knopf darüber öffnet die Schublade)</JBD.Set.ClassicRail>
   <JBD.Set.Cooldown>Pause zwischen Tönen je Kategorie: {0} s</JBD.Set.Cooldown>
   <JBD.Set.Dnd>Bitte nicht stören (keine Töne unter Wichtig)</JBD.Set.Dnd>
   <JBD.Set.General>Leiste, Fokus und Ton</JBD.Set.General>

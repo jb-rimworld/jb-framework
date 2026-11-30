@@ -48,7 +48,7 @@
   <JBD.Set.AutoFocus>Focus mode switches itself on during a major threat</JBD.Set.AutoFocus>
   <JBD.Set.Categories>Categories</JBD.Set.Categories>
   <JBD.Set.CategoriesDesc>Click tier or message mode to change it. (min.) means: this category cannot go below Important, because it may cost you a colonist.</JBD.Set.CategoriesDesc>
-  <JBD.Set.ClassicRail>Classic letter column (no rail; Dispatch still sorts and folds)</JBD.Set.ClassicRail>
+  <JBD.Set.ClassicRail>Classic letter column (every letter stays a vanilla tile; the Dispatch button above it opens the drawer)</JBD.Set.ClassicRail>
   <JBD.Set.Cooldown>Ping cooldown per category: {0} s</JBD.Set.Cooldown>
   <JBD.Set.Dnd>Do not disturb (no pings below Important)</JBD.Set.Dnd>
   <JBD.Set.General>Rail, focus and sound</JBD.Set.General>

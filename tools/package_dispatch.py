@@ -68,6 +68,8 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", default=str(RW / "_Release" / "R_2026-11-30" / "Upload" / "Dispatch"))
     ap.add_argument("--no-build", action="store_true")
+    ap.add_argument("--build-gate", action="store_true",
+                    help="build Source/JBDispatchGate for 1.7 and 1.6 even with --no-build (release.py: the framework build does not build the gate)")
     ap.add_argument("--framework-package", default=None)
     a = ap.parse_args()
     out = Path(a.out).resolve()
@@ -78,6 +80,7 @@ def main():
     if not a.no_build:
         sh("dotnet build Source/JBDispatch -c Release -v q -nologo")
         sh("dotnet build Source/JBDispatch -c Release -p:RimVersion=1.6 -v q -nologo")
+    if not a.no_build or a.build_gate:
         sh("dotnet build Source/JBDispatchGate -c Release -v q -nologo")
         sh("dotnet build Source/JBDispatchGate -c Release -p:RimVersion=1.6 -v q -nologo")
 
@@ -87,6 +90,14 @@ def main():
     for p in list(engine.values()) + list(gate.values()):
         if not p.is_file():
             die(f"missing {p} (build first, or drop --no-build)")
+    # a gate DLL older than its sources is a leftover of an earlier build: never ship it
+    gsrc = [f for f in (R / "Source" / "JBDispatchGate").rglob("*") if f.is_file() and f.suffix in (".cs", ".csproj", ".props")
+            and "bin" not in f.relative_to(R / "Source" / "JBDispatchGate").parts and "obj" not in f.relative_to(R / "Source" / "JBDispatchGate").parts]
+    gsrc += [R / "build" / "JBDispatchGate.props"] if (R / "build" / "JBDispatchGate.props").is_file() else []
+    newest = max((f.stat().st_mtime for f in gsrc), default=0)
+    for v in VERSIONS:
+        if gate[v].stat().st_mtime < newest:
+            die(f"{gate[v]} is older than the gate's sources (stale build): run with --build-gate or without --no-build")
     for v in VERSIONS:
         for label, p in (("JBDispatch.dll", engine[v]), ("JBDispatchGate.dll", gate[v])):
             data = p.read_bytes()

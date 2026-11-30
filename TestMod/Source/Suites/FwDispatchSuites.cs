@@ -196,8 +196,8 @@ namespace JBFramework.Testing
                 t.Check(ni != null && ni.Toasting, "half way: still toasting");
                 DispatchTestApi.AdvanceClock(toast * 0.5f + 1f);
                 t.Check(ni != null && ni.Docked && !ni.Toasting, "after the toast time it docks");
-                t.Check(!Find.LetterStack.LettersListForReading.Contains(normal), "a plain letter leaves the stack when it docks");
-                t.Check(Find.Archive.Contains(normal), "... and stays in the Archive");
+                t.Check(Find.LetterStack.LettersListForReading.Contains(normal) && ni.Hidden, "an unread docked letter stays in the stack, hidden (never culled, back at once when Dispatch is off)");
+                t.Check(Find.Archive.Contains(normal), "... and is in the Archive");
                 t.Check(ni != null && !ni.Read && ni.CountsOnBadge, "... and counts on its tile's badge");
                 var tile = DispatchView.Tiles().FirstOrDefault(x => x.Key == "events");
                 t.Check(tile != null && tile.Unread >= 1, "the events tile shows it (" + tile?.Unread + ")");
@@ -217,12 +217,13 @@ namespace JBFramework.Testing
                 var low = DispatchTestUtil.Letter("Low letter", LetterDefOf.PositiveEvent);
                 using (Dispatch.Tag("events", "test.low", DispatchTier.Low, null)) Find.LetterStack.ReceiveLetter(low);
                 var li = DispatchStore.ItemOf(low);
-                t.Check(li != null && li.Docked && !li.Toasting && !Find.LetterStack.LettersListForReading.Contains(low) && Find.Archive.Contains(low), "Low: docks at once, leaves the stack, stays archived");
+                t.Check(li != null && li.Docked && !li.Toasting && li.Hidden && Find.LetterStack.LettersListForReading.Contains(low) && Find.Archive.Contains(low), "Low: docks at once, hidden in the stack, archived");
                 // ---- Muted: history only
                 var muted = DispatchTestUtil.Letter("Muted letter", LetterDefOf.PositiveEvent);
                 using (Dispatch.Tag("events", "test.muted", DispatchTier.Muted, null)) Find.LetterStack.ReceiveLetter(muted);
                 var mi = DispatchStore.ItemOf(muted);
                 t.Check(mi != null && mi.Docked && !mi.CountsOnBadge, "Muted: docked without a badge");
+                t.Check(!Find.LetterStack.LettersListForReading.Contains(muted) && Find.Archive.Contains(muted), "Muted (read at once): a plain letter leaves the stack, the Archive keeps it");
 
                 // ---- non-plain Normal letter (a quest letter): stays in the stack, hidden
                 var q = Quest.MakeRaw(); q.name = "Dispatch hidden"; Find.QuestManager.Add(q);
@@ -272,6 +273,12 @@ namespace JBFramework.Testing
                 // view actions
                 DispatchView.MarkRead("events");
                 t.Check(DispatchView.Tiles().All(x => x.Key != "events" || x.Unread == 0), "MarkRead(category) clears the badge");
+                t.Check(!Find.LetterStack.LettersListForReading.Contains(normal) && !Find.LetterStack.LettersListForReading.Contains(low) && Find.Archive.Contains(normal),
+                    "read docked plain letters leave the stack (the Archive keeps them)");
+                DispatchView.MarkRead(li, false);
+                t.Check(!li.Read && li.InStack && Find.LetterStack.LettersListForReading.Contains(low), "marked unread again: back in the stack, hidden");
+                DispatchView.MarkRead(li);
+                t.Check(li.Read && !Find.LetterStack.LettersListForReading.Contains(low), "... and out again when read");
                 DispatchView.Pin(ni, true);
                 t.Check(ni.Pinned && Find.Archive.IsPinned(normal), "Pin is the vanilla Archive pin");
                 DispatchView.Pin(ni, false);
@@ -613,13 +620,16 @@ namespace JBFramework.Testing
                 DispatchView.Snooze("devil", 60000);
                 DispatchSidecar.Extra["research.queue"] = "Electricity,Batteries";
                 DispatchSidecar.Extra["research.rimlingImported"] = "1";
-                t.Check(DispatchStore.ItemOf(unread)?.Docked == true && !Find.LetterStack.LettersListForReading.Contains(unread), "phase 1: the unread Low letter docked and left the stack");
+                t.Check(DispatchStore.ItemOf(unread)?.Docked == true && DispatchStore.ItemOf(unread).Hidden && Find.LetterStack.LettersListForReading.Contains(unread), "phase 1: the unread Low letter docked, hidden in the stack");
+                t.Check(!Find.LetterStack.LettersListForReading.Contains(read), "phase 1: the read Low letter left the stack");
                 int writes = DispatchSidecar.Writes;
                 t.SaveGame(SaveName);
                 t.Check(DispatchSidecar.Writes > writes && File.Exists(DispatchSidecar.LastPath), "saving wrote the sidecar (" + DispatchSidecar.LastPath + ")");
                 string key = DispatchSidecar.WorldKey();
-                t.Check(DispatchSidecar.LastPath != null && DispatchSidecar.LastPath.Contains(Path.Combine("Config", DispatchSidecar.FolderName)) && Path.GetFileName(DispatchSidecar.LastPath) == key + ".xml",
-                    "the sidecar lies in Config/JBDispatch/<worldKey>.xml (" + key + ")");
+                string gkey = DispatchSidecar.GameKey();
+                t.Check(DispatchSidecar.LastPath != null && DispatchSidecar.LastPath.Contains(Path.Combine("Config", DispatchSidecar.FolderName)) && Path.GetFileName(DispatchSidecar.LastPath) == gkey + ".xml"
+                    && gkey.StartsWith(key + "_"), "the sidecar lies in Config/JBDispatch/<worldKey>_<game>.xml (" + gkey + ")");
+                key = gkey;
                 try
                 {
                     File.Copy(DispatchSidecar.LastPath, Path.Combine(GenFilePaths.SavedGamesFolderPath, CarryPrefix + key + ".xml"), true);
@@ -645,7 +655,8 @@ namespace JBFramework.Testing
             t.Check(DispatchSidecar.Reads > 0, "the sidecar was read after the load (" + DispatchSidecar.LastPath + ")");
             DispatchItem L(string k) => exp.TryGetValue(k, out int id) ? DispatchStore.All.FirstOrDefault(i => i.Kind == DispatchItemKind.Letter && i.LetterId == id) : null;
             var u = L("unread"); var r = L("read"); var ln = L("lane");
-            t.Check(u != null && !u.Read && u.Docked && u.Category == "hospitality", "the unread docked letter is unread again, in its category (" + u + ")");
+            t.Check(u != null && !u.Read && u.Docked && u.Hidden && u.Category == "hospitality", "the unread docked letter is unread again, in its category, hidden in the stack (" + u + ")");
+            t.Check(DispatchSidecar.LastRestore == "used" && DispatchSidecar.LastStaleRecords == 0, "the file was this game's (" + DispatchSidecar.LastRestore + ", stale " + DispatchSidecar.LastStaleRecords + ")");
             t.Check(r != null && r.Read && r.Category == "hospitality", "the read letter is read (" + r + ")");
             t.Check(ln != null && !ln.Docked && Find.LetterStack.LettersListForReading.Contains(ln.Letter), "the lane letter is in the stack and the lane (" + ln + ")");
             var bm = exp.TryGetValue("badge", out int bid) ? DispatchStore.All.FirstOrDefault(i => i.Kind == DispatchItemKind.Message && i.MessageId == bid) : null;

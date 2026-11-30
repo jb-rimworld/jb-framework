@@ -45,7 +45,7 @@ namespace JBFramework
             catch (Exception e) { Fail(section, site, e); return fallback; }
         }
 
-        void Ok(string section, string site)
+        internal void Ok(string section, string site)
         {
             if (consecutive.Count == 0) return;
             var key = (section ?? KitMod.Core, site);
