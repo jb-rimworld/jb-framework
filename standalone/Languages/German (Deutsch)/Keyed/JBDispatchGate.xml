@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LanguageData>
+  <JBDispatchGate.Title>Dispatch: JB Framework ist zu alt</JBDispatchGate.Title>
+  <JBDispatchGate.TooOld>Dispatch (die Mitteilungszentrale) tut gerade nichts, weil dein JB Framework zu alt ist (API-Stufe {0}, Dispatch braucht {1}).\n\nAktualisiere das JB Framework (Steam macht das von selbst; danach das Spiel neu starten) oder schalte es aus, um stattdessen die eigenständige Dispatch-Mod zu nutzen.\n\nDu brauchst nicht beides. Das Framework bringt Dispatch selbst mit.</JBDispatchGate.TooOld>
+</LanguageData>
