@@ -113,7 +113,11 @@ namespace JBDispatch
         /// <summary>Research Whatever's "started" messages. Default: <see cref="DispatchResearchStarted.Fold"/>.</summary>
         public static DispatchResearchStarted Started { get => E(KeyStarted, DispatchResearchStarted.Fold); set => Set(KeyStarted, value.ToString()); }
         /// <summary>The research queue and its driver. Default on (deferred to a queue or panel mod when one is active).</summary>
-        public static bool Queue { get => B(KeyQueue, true); set => Set(KeyQueue, value ? "1" : "0"); }
+        public static bool Queue
+        {
+            get => B(KeyQueue, true);
+            set { bool was = B(KeyQueue, true); Set(KeyQueue, value ? "1" : "0"); if (value && !was) DispatchResearch.ClearStopped(); }   // switching it back on is a "resume"
+        }
         /// <summary>Longest queue. Default 10.</summary>
         public static int QueueMax { get => I(KeyQueueMax, 10, QueueMaxMin, QueueMaxMax); set => Set(KeyQueueMax, Math.Max(QueueMaxMin, Math.Min(QueueMaxMax, value)).ToString(CultureInfo.InvariantCulture)); }
         /// <summary>Shift/ctrl-click and the queue panel in the research tab. Default on.</summary>
@@ -121,7 +125,11 @@ namespace JBDispatch
         /// <summary>Queuing a project also queues its missing prerequisites (visibly, in order). Default on.</summary>
         public static bool QueueWithPrereqs { get => B(KeyPrereqs, true); set => Set(KeyPrereqs, value ? "1" : "0"); }
         /// <summary>Start something when nothing is researched and nothing is queued. Default on (off while Research Whatever is active).</summary>
-        public static bool AutoPick { get => B(KeyAutoPick, true); set => Set(KeyAutoPick, value ? "1" : "0"); }
+        public static bool AutoPick
+        {
+            get => B(KeyAutoPick, true);
+            set { bool was = B(KeyAutoPick, true); Set(KeyAutoPick, value ? "1" : "0"); if (value && !was) DispatchResearch.ClearStopped(); }   // switching it back on is a "resume"
+        }
         /// <summary>Auto-pick rule. Default: <see cref="DispatchResearchPick.CheapestRemaining"/>.</summary>
         public static DispatchResearchPick Strategy { get => E(KeyStrategy, DispatchResearchPick.CheapestRemaining); set => Set(KeyStrategy, value.ToString()); }
     }

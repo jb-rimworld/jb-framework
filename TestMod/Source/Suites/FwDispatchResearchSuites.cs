@@ -38,6 +38,7 @@ namespace JBFramework.Testing
             var rm = Find.ResearchManager;
             var cur = rm.GetProject();
             if (cur != null) rm.StopProject(cur);
+            DispatchResearchTestApi.ClearStopped();   // Stop is remembered now; a test that cleans up did not mean it
         }
     }
 
@@ -152,18 +153,80 @@ namespace JBFramework.Testing
                 DispatchResearchSettings.AutoPick = true;
                 var trigger = DispatchResearchTestUtil.Startables(1).First();
                 rm.FinishProject(trigger, true, null, true);
-                var expected = DefDatabase<ResearchProjectDef>.AllDefsListForReading.Where(DispatchResearchTestUtil.Startable)
+                var expected = DefDatabase<ResearchProjectDef>.AllDefsListForReading.Where(DispatchResearchTestApi.AutoStartable)
                     .OrderBy(d => d.CostApparent - d.ProgressApparent).ThenBy(d => d.defName).FirstOrDefault();
                 yield return 2;
                 t.Check(expected != null && rm.GetProject() == expected, "auto-pick took the cheapest remaining (" + expected?.defName + " vs " + rm.GetProject()?.defName + ")");
                 var cheapest = DispatchResearchTestApi.PickAuto(DefDatabase<ResearchProjectDef>.AllDefsListForReading, DispatchResearchPick.Cheapest);
-                t.Check(cheapest != null && DefDatabase<ResearchProjectDef>.AllDefsListForReading.Where(DispatchResearchTestUtil.Startable).All(d => d.CostApparent >= cheapest.CostApparent - 1e-3f), "Cheapest rule picks the lowest total cost (" + cheapest?.defName + ")");
+                t.Check(cheapest != null && DefDatabase<ResearchProjectDef>.AllDefsListForReading.Where(DispatchResearchTestApi.AutoStartable).All(d => d.CostApparent >= cheapest.CostApparent - 1e-3f), "Cheapest rule picks the lowest total cost (" + cheapest?.defName + ")");
                 DispatchResearchTestUtil.Clean();
                 DispatchResearchSettings.AutoPick = false;
                 rm.FinishProject(DispatchResearchTestUtil.Startables(1).First(), true, null, true);
                 yield return 2;
                 t.Check(rm.GetProject() == null, "auto-pick off: nothing is started");
                 DispatchResearchSettings.AutoPick = true;
+
+                // ------------------------------------------------------------------------------ the player's Stop stands (research-1)
+                {
+                    DispatchResearchTestUtil.Clean();
+                    DispatchResearchSettings.AutoPick = true; DispatchResearchSettings.QueueWithPrereqs = false;
+                    var st = DispatchResearchTestUtil.Startables(4);
+                    DispatchResearch.Enqueue(st[0].defName);
+                    rm.SetCurrentProject(st[1]);
+                    rm.StopProject(st[1]);
+                    t.Check(DispatchResearchTestApi.Stopped && rm.GetProject() == null, "Stop is remembered");
+                    yield return 260;
+                    t.Check(rm.GetProject() == null && DispatchResearch.Queue.Count == 1, "the 250-tick fallback respects the Stop (queue and auto-pick stay off) (" + rm.GetProject()?.defName + ")");
+                    rm.FinishProject(st[2], true, null, true);
+                    yield return 2;
+                    t.Check(rm.GetProject() == null, "a project finishing elsewhere does not end the Stop");
+                    DispatchResearchTestApi.Resume();
+                    yield return 2;
+                    t.Check(!DispatchResearchTestApi.Stopped && rm.GetProject() == st[0], "Resume starts the queue head (" + rm.GetProject()?.defName + ")");
+                    rm.StopProject(st[0]);
+                    rm.SetCurrentProject(st[3]);
+                    t.Check(!DispatchResearchTestApi.Stopped && rm.GetProject() == st[3], "starting a project ends the Stop");
+                    rm.StopProject(st[3]);
+                    DispatchResearchSettings.AutoPick = false; DispatchResearchSettings.AutoPick = true;
+                    t.Check(!DispatchResearchTestApi.Stopped, "switching the auto-pick back on ends the Stop");
+                    // the fallback only drives the queue: with an empty queue and no finish it never picks anything by itself
+                    DispatchResearchTestUtil.Clean();
+                    yield return 260;
+                    t.Check(rm.GetProject() == null, "the 250-tick fallback never auto-picks (" + rm.GetProject()?.defName + ")");
+                    DispatchResearchTestApi.SetCompat(id => id == "a3i.mods.vrpq", false);
+                    rm.FinishProject(DispatchResearchTestUtil.Startables(1).First(), true, null, true);
+                    yield return 2;
+                    t.Check(rm.GetProject() == null, "VRPQ active: no auto-pick after a finish either");
+                    DispatchResearchTestApi.SetCompat(_ => false, false);
+                    DispatchResearchTestUtil.Clean();
+                }
+
+                // ------------------------------------------------------------------------------ the auto-pick honours what vanilla checks (research-2)
+                {
+                    var cand = DispatchResearchTestUtil.Startables(1).First();
+                    t.Check(DispatchResearchTestApi.AutoStartable(cand), "a plain startable project is a candidate");
+                    var hide0 = cand.hideWhen; bool bt0 = Find.Storyteller.difficulty.allowBigThreats;
+                    try
+                    {
+                        cand.hideWhen = new DifficultyConditionConfig { bigThreatsDisabled = true };
+                        Find.Storyteller.difficulty.allowBigThreats = false;
+                        t.Check(!DispatchResearchTestApi.AutoStartable(cand) && DispatchResearchTestApi.PickAuto(new[] { cand }, DispatchResearchPick.Cheapest) == null, "a project hidden at this difficulty is not picked");
+                    }
+                    finally { cand.hideWhen = hide0; Find.Storyteller.difficulty.allowBigThreats = bt0; }
+                    var unbuildable = DefDatabase<ResearchProjectDef>.AllDefsListForReading.FirstOrDefault(d => DispatchResearchTestUtil.Startable(d) && DispatchResearchTestApi.HasMissingMemes(d));
+                    if (unbuildable != null) t.Check(!DispatchResearchTestApi.AutoStartable(unbuildable) && DispatchResearchTestApi.PickAuto(new[] { unbuildable }, DispatchResearchPick.Cheapest) == null, "a project whose unlocks the ideoligion cannot build is not picked (" + unbuildable.defName + ")");
+                    else t.Note("no startable project with missing memes in this colony (Ideology " + ModsConfig.IdeologyActive + ")");
+                    // a pick says what it started
+                    DispatchTestApi.ResetSession(); DispatchResearchTestApi.Reset();
+                    DispatchResearchTestUtil.Clean();
+                    DispatchResearchSettings.AutoPick = true;
+                    rm.FinishProject(DispatchResearchTestUtil.Startables(1).First(), true, null, true);
+                    yield return 2;
+                    var picked = rm.GetProject();
+                    var said = DispatchStore.All.FirstOrDefault(i => i.Category == "research" && i.KindKey.EndsWith("/autostarted"));
+                    t.Check(picked != null && said != null && said.Text.Contains(picked.LabelCap.Resolve()) && said.Tier == DispatchTier.Low, "an auto-pick leaves a (quiet) item naming the project (" + DispatchTestUtil.Describe(said) + ")");
+                    DispatchResearchTestUtil.Clean();
+                }
 
                 // ------------------------------------------------------------------------------ a growing bundle pulses its tile at most every 30 s
                 {
@@ -190,9 +253,11 @@ namespace JBFramework.Testing
                 var rw = DispatchResearchCompat.Evaluate(id => id == "avilmask.researchwhatever", false);
                 t.Check(rw.AutoPickDeferred && !rw.QueueDeferred && !rw.PopupLeftAlone, "Research Whatever: auto-pick deferred, queue stays");
                 var vq = DispatchResearchCompat.Evaluate(id => id == "a3i.mods.vrpq", false);
-                t.Check(vq.QueueDeferred && !vq.AutoPickDeferred, "VRPQ: queue deferred, auto-pick stays");
-                t.Check(DispatchResearchCompat.Evaluate(id => id == "notfood.researchpal", false).QueueDeferred, "ResearchPal: queue deferred");
-                t.Check(DispatchResearchCompat.Evaluate(_ => false, true).QueueDeferred, "a replaced tab window class defers the queue");
+                t.Check(vq.QueueDeferred && vq.AutoPickDeferred, "VRPQ: queue and auto-pick deferred (its queue head would race ours)");
+                var pal = DispatchResearchCompat.Evaluate(id => id == "notfood.researchpal", false);
+                t.Check(pal.QueueDeferred && pal.AutoPickDeferred, "ResearchPal: queue and auto-pick deferred");
+                var tabRep = DispatchResearchCompat.Evaluate(_ => false, true);
+                t.Check(tabRep.QueueDeferred && tabRep.AutoPickDeferred, "a replaced tab window class defers the queue and the auto-pick");
                 var ac = DispatchResearchCompat.Evaluate(id => id == "amro.autocloseresearchpopup", false);
                 t.Check(ac.PopupLeftAlone && !ac.QueueDeferred, "Auto Close Research Popup: the dialog flag is left alone");
                 var all = DispatchResearchCompat.Evaluate(_ => true, false);
@@ -276,12 +341,18 @@ namespace JBFramework.Testing
                 try
                 {
                     h.Patch(AccessTools.Method(typeof(ResearchManager), "FinishProject"), postfix: new HarmonyMethod(typeof(FwDispatchResearchSuite), nameof(FakeAutoCloseLetter)));
+                    h.Patch(AccessTools.Method(typeof(ResearchManager), "FinishProject"), postfix: new HarmonyMethod(typeof(FwDispatchResearchSuite), nameof(FakeStoryLetter)));
                     int letters0 = Find.LetterStack.LettersListForReading.Count;
                     for (int i = 0; i < 3; i++) rm.FinishProject(DispatchResearchTestUtil.Startables(1).First(), true, null, true);
                     var b3 = DispatchResearchTestUtil.Bundles();
                     t.Check(b3.Count == 1 && b3[0].Count == 3, "with a second mod sending a letter per project: still one bundle of 3 (" + b3.Count + ")");
                     var strays = DispatchStore.All.Where(i => i.Kind == DispatchItemKind.Letter && i.Category == "research" && !i.Dismissed).ToList();
-                    t.Check(strays.Count == 0 && Find.LetterStack.LettersListForReading.Count <= letters0, "the duplicate letters were adopted (" + strays.Count + " left, stack " + Find.LetterStack.LettersListForReading.Count + " vs " + letters0 + ")");
+                    t.Check(strays.Count == 0 && Find.LetterStack.LettersListForReading.Count <= letters0 + 3, "the duplicate letters were adopted (" + strays.Count + " left, stack " + Find.LetterStack.LettersListForReading.Count + " vs " + letters0 + ")");
+                    // research-4: a letter that something else sends while a project finishes keeps its own classification and stays
+                    var story = DispatchStore.All.Where(i => i.Label != null && i.Label.Contains("JBR story letter")).ToList();
+
+                    t.Check(story.Count == 3 && story.All(i => i.Category != "research" && !i.Dismissed), "letters sent while a project finishes are not forced into Research (" + story.Count + " letters, categories " + string.Join(",", story.Select(i => i.Category).Distinct()) + ")");
+                    foreach (var l in Find.LetterStack.LettersListForReading.Where(l => l.Label == "JBR story letter").ToList()) Find.LetterStack.RemoveLetter(l);
                 }
                 finally { h.UnpatchAll(h.Id); }
 
@@ -307,6 +378,73 @@ namespace JBFramework.Testing
                 DispatchResearchSettings.Started = DispatchResearchStarted.Fold;
                 var rx = DispatchResearchCompat.FromTemplate("{1} hat {0} begonnen (neu)");
                 t.Check(rx.IsMatch("Anna hat X.Y begonnen (neu)") && !rx.IsMatch("Anna hat begonnen"), "the template regex copes with order and special characters");
+
+                // ------------------------------------------------------------------------------ messages-9: the started-message tag cannot leak when the call throws
+                {
+                    DispatchResearchTestApi.SetResearchWhateverTemplates("{0} has started a new research: {1}", "{0} has nothing left to research");
+                    var hm = new Harmony("jb.test.dispatch.research.msgthrow");
+                    try
+                    {
+                        hm.Patch(AccessTools.Method(typeof(Messages), "Message", new[] { typeof(Message), typeof(bool) }), postfix: new HarmonyMethod(typeof(FwDispatchResearchSuite), nameof(ThrowingPostfix)) { priority = Priority.First });
+                        bool threw = false;
+                        try { Messages.Message(new Message("Ann has started a new research: Boom", MessageTypeDefOf.PositiveEvent), true); }
+                        catch (Exception) { threw = true; }
+                        t.Check(threw, "control: the test patch made Messages.Message throw");
+                        t.Check(DispatchTagScope.Current == null, "the tag scope was closed although the call threw (" + DispatchTagScope.Current?.Category + ")");
+                    }
+                    finally { hm.UnpatchAll(hm.Id); }
+                    t.CheckNoRedErrors(red0, "no red error of ours (Dispatch fenced the thrown exception)");
+                }
+
+                // ------------------------------------------------------------------------------ research-7: Research Whatever's own notify mode
+                {
+                    DispatchResearchTestApi.SetCompat(id => id == "avilmask.researchwhatever", false);
+                    try
+                    {
+                        DispatchTestApi.ResetSession(); DispatchResearchTestApi.Reset();
+                        int dd = DispatchResearchTestUtil.Dialogs();
+                        DispatchResearchTestApi.SetResearchWhateverMode("mute");
+                        rm.FinishProject(DispatchResearchTestUtil.Startables(1).First(), true, null, true);
+                        var mu = DispatchStore.All.Where(i => i.Category == "research" && i.Kind != DispatchItemKind.Letter).ToList();
+                        t.Check(mu.Count == 1 && mu[0].Tier == DispatchTier.Muted && mu[0].Read && DispatchResearchTestUtil.Bundles().Count == 0, "RW mute: one quiet history line, no bundle (" + mu.Count + ")");
+                        t.Check(DispatchResearchTestUtil.Dialogs() == dd + 1, "RW mute: Dispatch leaves the dialog flag to Research Whatever (here nobody clears it, so vanilla's window shows)");
+                        DispatchResearchTestUtil.CloseDialogs();
+                        DispatchTestApi.ResetSession(); DispatchResearchTestApi.Reset();
+                        DispatchResearchTestApi.SetResearchWhateverMode("letter");
+                        rm.FinishProject(DispatchResearchTestUtil.Startables(1).First(), true, null, true);
+                        t.Check(!DispatchStore.All.Any(i => i.Category == "research" && i.Kind == DispatchItemKind.Synthetic), "RW letter mode: Dispatch adds nothing of its own (Research Whatever's letter stands)");
+                        DispatchResearchTestUtil.CloseDialogs();
+                        DispatchTestApi.ResetSession(); DispatchResearchTestApi.Reset();
+                        DispatchResearchTestApi.SetResearchWhateverMode("notice");
+                        rm.FinishProject(DispatchResearchTestUtil.Startables(1).First(), true, null, true);
+                        t.Check(!DispatchStore.All.Any(i => i.Category == "research" && i.Kind == DispatchItemKind.Synthetic), "RW notice mode: Dispatch adds nothing of its own");
+                        DispatchResearchTestUtil.CloseDialogs();
+                        DispatchTestApi.ResetSession(); DispatchResearchTestApi.Reset();
+                        DispatchResearchTestApi.SetResearchWhateverMode("default");
+                        rm.FinishProject(DispatchResearchTestUtil.Startables(1).First(), true, null, true);
+                        t.Check(DispatchResearchTestUtil.Bundles().Count == 1 && DispatchResearchTestUtil.Dialogs() == dd, "RW default mode: Dispatch bundles and drops the dialog as usual");
+                    }
+                    finally { DispatchResearchTestApi.SetResearchWhateverMode(null); DispatchResearchTestApi.SetCompat(_ => false, false); DispatchResearchTestUtil.CloseDialogs(); }
+                }
+
+                // ------------------------------------------------------------------------------ research-8: a pending digest is not lost when the engine stops intercepting
+                {
+                    DispatchTestApi.ResetSession(); DispatchResearchTestApi.Reset();
+                    DispatchResearchSettings.Bundle = DispatchResearchBundle.Digest;
+                    rm.FinishProject(DispatchResearchTestUtil.Startables(1).First(), true, null, true);
+                    t.Check(DispatchSidecar.Extra.ContainsKey("research.digest") && !DispatchStore.All.Any(i => i.Category == "research"), "Digest: pending, nothing shown yet");
+                    bool off0 = DispatchEngine.SetTestOff(true);
+                    DispatchResearchTestApi.FlushDigest();
+                    t.Check(DispatchSidecar.Extra.ContainsKey("research.digest"), "engine off: a failed report keeps the digest");
+                    DispatchEngine.SetTestOff(off0);
+                    var preset0 = DispatchSettings.Current.preset;
+                    DispatchSettings.Current.preset = DispatchPreset.Vanilla;
+                    yield return 3;
+                    t.Check(!DispatchSidecar.Extra.ContainsKey("research.digest") && DispatchStore.All.Any(i => i.Category == "research"), "switching to the Vanilla preset flushed the digest");
+                    DispatchSettings.Current.preset = preset0;
+                    DispatchResearchSettings.Bundle = DispatchResearchBundle.Smart;
+                    DispatchTestApi.ResetSession(); DispatchResearchTestApi.Reset();
+                }
 
                 // ------------------------------------------------------------------------------ Rimling import (once, read only)
                 DispatchResearchTestUtil.Clean();
@@ -354,12 +492,19 @@ namespace JBFramework.Testing
             t.CheckNoRedErrors(red0, "no red error of ours");
         }
 
-        static void FakeAutoCloseLetter(ResearchProjectDef __0, bool __1)
+        // (Dispatch clears doCompletionDialog first, so a postfix cannot read it: these fakes send their letter for every finished project)
+        static void FakeAutoCloseLetter(ResearchProjectDef __0)
         {
-            if (!__1) return;
             string label = "ResearchFinished".Translate(__0.LabelCap).Resolve();
             Find.LetterStack.ReceiveLetter(label, label + "\n\n" + __0.description, LetterDefOf.PositiveEvent);
         }
+
+        static void FakeStoryLetter()
+        {
+            Find.LetterStack.ReceiveLetter("JBR story letter", "Something else that reacts to a finished project.", LetterDefOf.PositiveEvent);
+        }
+
+        static void ThrowingPostfix() => throw new InvalidOperationException("JBR test: Messages.Message throws");
 
         static int ChainSize(ResearchProjectDef d)
         {
@@ -414,6 +559,8 @@ namespace JBFramework.Testing
                 for (int i = 2; i < 5; i++) rm.FinishProject(q[i], true, null, true);   // a bundle of 3
                 yield return 2;
                 var cur = rm.GetProject(); if (cur != null) rm.StopProject(cur);
+                rm.SetCurrentProject(q[0]); rm.StopProject(q[0]);   // the player's Stop: it must survive the save and the load
+                t.Check(DispatchResearchTestApi.Stopped, "phase 1: the Stop is remembered");
                 var queue = q.Take(2).Select(d => d.defName).ToList();
                 var more = DispatchResearchTestUtil.Startables(1, q.ToArray());
                 if (more.Count > 0) queue.Add(more[0].defName);
@@ -437,19 +584,21 @@ namespace JBFramework.Testing
             var expect = File.ReadAllText(expectPath).Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries).ToList();
             t.Check(DispatchSidecar.Reads > 0, "the sidecar was read after the load");
             var now = DispatchResearch.Queue.ToList();
-            bool headRan = rm.GetProject()?.defName == expect[0] && now.SequenceEqual(expect.Skip(1));   // the loaded queue is alive: its head may have started already
-            t.Check(now.SequenceEqual(expect) || headRan, "the queue came back: " + string.Join(",", now) + " (expected " + string.Join(",", expect) + ", current " + rm.GetProject()?.defName + ")");
+            t.Check(now.SequenceEqual(expect), "the queue came back: " + string.Join(",", now) + " (expected " + string.Join(",", expect) + ", current " + rm.GetProject()?.defName + ")");
+            t.Check(DispatchResearchTestApi.Stopped, "the player's Stop came back with the load");
             var b2 = DispatchResearchTestUtil.Bundles();
             t.Check(b2.Count == 1 && b2[0].Count == 3 && b2[0].Children.Count == 3, "the research bundle came back with 3 entries");
             string rws = GenFilePaths.FilePathForSavedGame(t.LoadedSave);
             string text = File.Exists(rws) ? File.ReadAllText(rws) : null;
             t.Check(text != null && text.IndexOf("JBDispatch", StringComparison.OrdinalIgnoreCase) < 0, "nothing of JBDispatch is in the .rws");
-            // the loaded queue is alive: nothing running, the 250-tick fallback starts its head
+            // the loaded queue is alive, but the Stop holds: nothing starts by itself; Resume starts its head
             DispatchResearchTestApi.SetCompat(_ => false, false);
-            var cur2 = rm.GetProject(); if (cur2 != null) rm.StopProject(cur2);
             var before = DispatchResearch.Queue.ToList();
             yield return 260;
-            t.Check(rm.GetProject() != null && (before.Count == 0 || rm.GetProject().defName == before[0]), "after the load the queue starts by itself (" + rm.GetProject()?.defName + ")");
+            t.Check(rm.GetProject() == null && DispatchResearch.Queue.SequenceEqual(before), "after the load the Stop still holds (" + rm.GetProject()?.defName + ")");
+            DispatchResearchTestApi.Resume();
+            yield return 3;
+            t.Check(rm.GetProject() != null && (before.Count == 0 || rm.GetProject().defName == before[0]), "Resume starts the loaded queue (" + rm.GetProject()?.defName + ")");
             DispatchResearchTestApi.SetCompat(null, null);
             t.CheckNoRedErrors(red0, "no red error of ours");
         }
@@ -498,6 +647,108 @@ namespace JBFramework.Testing
                 foreach (var y in t.Frames(12)) yield return y;
                 t.Shot("research_tab_queue");
                 foreach (var y in t.Frames(4)) yield return y;
+                // ------------------------------------------------------------------------------ real clicks with held modifier keys (research-5, research-6)
+                if (!KitUiInput.Available) t.Note("no input injector (" + KitUiInput.Problem + "): the click checks are skipped");
+                else
+                {
+                    DispatchResearchTestUtil.Clean();
+                    DispatchResearchSettings.QueueWithPrereqs = false;
+                    var nodes = new Dictionary<ResearchProjectDef, Rect>();
+                    DispatchResearchTestApi.RecordNodes(nodes);
+                    foreach (var y in t.Frames(6)) yield return y;
+                    var tab = (MainTabWindow_Research)MainButtonDefOf.Research.TabWindow;
+                    var selField = AccessTools.Field(typeof(MainTabWindow_Research), "selectedProject");
+                    ResearchProjectDef Sel() => (ResearchProjectDef)selField.GetValue(tab);
+                    var region = new Rect(UI.screenWidth * 0.32f, 90f, UI.screenWidth * 0.62f, UI.screenHeight - 200f);
+                    var cands = nodes.Where(kv => region.Contains(kv.Value.center) && DispatchResearchTestApi.Queueable(kv.Key) && !kv.Key.IsFinished && !kv.Key.IsHidden && !DispatchResearchTestApi.HasMissingMemes(kv.Key))
+                        .OrderBy(kv => kv.Value.x).ThenBy(kv => kv.Value.y).Select(kv => kv.Key).ToList();
+                    t.Check(cands.Count >= 4, "the research tab shows at least 4 clickable project nodes (" + cands.Count + " of " + nodes.Count + ")");
+                    if (cands.Count >= 4)
+                    {
+                        var A = cands[0]; var B = cands[1]; var C = cands[2]; var D = cands[3];
+                        // selecting a project scrolls the tree: wait until the node stands still, then click its centre
+                        IEnumerable<int> Settle(ResearchProjectDef p)
+                        {
+                            Rect last = Rect.zero; int same = 0;
+                            for (int i = 0; i < 60 && same < 3; i++)
+                            {
+                                foreach (var y in t.Frames(1)) yield return y;
+                                var r = nodes.TryGetValue(p, out var rr) ? rr : Rect.zero;
+                                if (r == last) same++; else { same = 0; last = r; }
+                            }
+                        }
+                        IEnumerable<int> ClickWith(string key, ResearchProjectDef p)
+                        {
+                            foreach (var y in Settle(p)) yield return y;
+                            foreach (var y in ClickAt(key, nodes[p].center)) yield return y;
+                        }
+                        IEnumerable<int> ClickAt(string key, Vector2 at)
+                        {
+                            if (key != null) { KitUiInput.KeyDown(key); foreach (var y in t.Frames(2)) yield return y; }
+                            foreach (var y in KitUiInput.Click(at)) yield return y;
+                            if (key != null) { KitUiInput.KeyUp(key); foreach (var y in t.Frames(2)) yield return y; }
+                        }
+                        // a plain click selects (control: the node coordinates are right)
+                        foreach (var y in ClickWith(null, B)) yield return y;
+                        t.Check(Sel() == B && DispatchResearch.Queue.Count == 0, "plain click selects B and queues nothing (selected " + Sel()?.defName + ")");
+                        // shift-click on another, unselected project queues THAT one (not the one selected before)
+                        foreach (var y in ClickWith("ShiftLeft", A)) yield return y;
+                        t.Check(DispatchResearch.Queue.SequenceEqual(new[] { A.defName }), "shift-click queues the clicked project, not the previous selection (" + string.Join(",", DispatchResearch.Queue) + ")");
+                        // the project is selected now: shift-click again takes it out (toggle on an already selected node)
+                        foreach (var y in ClickWith("ShiftLeft", A)) yield return y;
+                        t.Check(DispatchResearch.Queue.Count == 0, "shift-click on the selected project toggles it out (" + string.Join(",", DispatchResearch.Queue) + ")");
+                        foreach (var y in ClickWith("ShiftLeft", C)) yield return y;
+                        foreach (var y in ClickWith("ShiftLeft", D)) yield return y;
+                        foreach (var y in ClickWith("ControlLeft", B)) yield return y;
+                        t.Check(DispatchResearch.Queue.SequenceEqual(new[] { B.defName, C.defName, D.defName }), "ctrl-click puts the project first (" + string.Join(",", DispatchResearch.Queue) + ")");
+                        foreach (var y in ClickWith("MetaLeft", D)) yield return y;
+                        t.Check(DispatchResearch.Queue.SequenceEqual(new[] { D.defName, B.defName, C.defName }), "cmd-click (macOS) puts the project first (" + string.Join(",", DispatchResearch.Queue) + ")");
+                        // vanilla's missing-meme warning comes before such a project is queued
+                        var memeNode = nodes.Where(kv => region.Contains(kv.Value.center) && DispatchResearchTestApi.Queueable(kv.Key) && !kv.Key.IsFinished && !kv.Key.IsHidden && DispatchResearchTestApi.HasMissingMemes(kv.Key)).Select(kv => kv.Key).FirstOrDefault();
+                        if (memeNode == null) t.Note("no visible project with missing memes here");
+                        else
+                        {
+                            var q1 = DispatchResearch.Queue.ToList();
+                            foreach (var y in ClickWith("ShiftLeft", memeNode)) yield return y;
+                            var box = Find.WindowStack.Windows.OfType<Dialog_MessageBox>().FirstOrDefault();
+                            t.Check(box != null && DispatchResearch.Queue.SequenceEqual(q1), "shift-click on a project with missing memes asks first (dialog " + (box != null) + ", queue " + string.Join(",", DispatchResearch.Queue) + ")");
+                            if (box != null) { box.buttonAAction?.Invoke(); Find.WindowStack.TryRemove(box, true); }
+                            t.Check(DispatchResearch.Queue.Contains(memeNode.defName), "and confirming queues it");
+                            DispatchResearch.Dequeue(memeNode.defName);
+                        }
+                        t.Check(DispatchTestUtil.LiveWith("Queued") == 0 && DispatchTestUtil.LiveWith("research queue") == 0, "no message is sent for queue clicks");
+                        // a modifier click that hits nothing of the tree queues nothing: the sidebar, the chip's neighbourhood, a plain click
+                        int q0 = DispatchResearch.Queue.Count;
+                        foreach (var y in ClickAt("ShiftLeft", new Vector2(120f, UI.screenHeight * 0.5f))) yield return y;
+                        foreach (var y in ClickWith(null, A)) yield return y;
+                        t.Check(DispatchResearch.Queue.Count == q0, "a click in the sidebar or without a modifier does not queue (" + DispatchResearch.Queue.Count + " vs " + q0 + ")");
+                        // the bottom-right node is clickable (no panel swallows it)
+                        nodes.Clear();
+                        foreach (var y in t.Frames(3)) yield return y;
+                        var corner = nodes.Where(kv => region.Contains(kv.Value.center) && !kv.Key.IsHidden).OrderByDescending(kv => kv.Value.center.x + kv.Value.center.y).First();
+                        foreach (var y in ClickWith(null, corner.Key)) yield return y;
+                        t.Check(Sel() == corner.Key, "the node nearest the bottom-right corner can be selected (" + corner.Key.defName + ", selected " + Sel()?.defName + ")");
+                        // the chip: always one line in the tab strip; its click opens a menu
+                        var chip = DispatchResearchTestApi.ChipScreen;
+                        t.Check(chip.width > 100f, "the queue chip is drawn in the tab strip (" + KitUiTest.R(chip) + ")");
+                        int fm0 = Find.WindowStack.Windows.Count(w => w is FloatMenu);
+                        DispatchResearchTestApi.OpenChipMenu();
+                        t.Check(Find.WindowStack.Windows.Count(w => w is FloatMenu) == fm0 + 1, "the chip's menu opens");
+                        foreach (var w in Find.WindowStack.Windows.Where(w => w is FloatMenu).ToList()) Find.WindowStack.TryRemove(w, true);
+                        // Stop is visible: the chip says so
+                        DispatchResearchTestApi.SetCompat(_ => false, false);
+                        var cur = Find.ResearchManager.GetProject(); if (cur == null) { Find.ResearchManager.SetCurrentProject(A); cur = A; }
+                        Find.ResearchManager.StopProject(cur);
+                        foreach (var y in t.Frames(8)) yield return y;
+                        t.Check(DispatchResearchTestApi.Stopped, "Stop is remembered while the tab is open");
+                        t.Shot("research_tab_stopped");
+                        foreach (var y in t.Frames(4)) yield return y;
+                        DispatchResearchTestApi.ClearStopped();
+                    }
+                    DispatchResearchTestApi.RecordNodes(null);
+                    DispatchResearchTestUtil.Clean();
+                }
+
                 // a replaced tab window class: the part steps aside, drawing is untouched
                 DispatchResearchTestApi.SetCompat(_ => false, true);
                 foreach (var y in t.Frames(12)) yield return y;
@@ -523,6 +774,8 @@ namespace JBFramework.Testing
             }
             finally
             {
+                DispatchResearchTestApi.RecordNodes(null);
+                foreach (var w in Find.WindowStack.Windows.Where(w => w is FloatMenu).ToList()) Find.WindowStack.TryRemove(w, true);
                 DispatchResearchTestApi.SetCompat(null, null);
                 DispatchResearchTestUtil.Clean();
                 DispatchSettings.SwapForTests(old);
