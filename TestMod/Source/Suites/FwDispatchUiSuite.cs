@@ -113,6 +113,18 @@ namespace JBFramework.Testing
                 "Stonecutting", "Complex furniture", "Air conditioning", "Nutrient paste", "Refrigeration", "Geothermal power" };
             foreach (var p in projects) bundle = Dispatch.Report("research", "done", "research.done.ui", "Research finished: " + p, "Your researchers finished " + p + ".", null, DispatchTier.Normal);
             DispatchStore.Relabel(bundle, "Research: 14 projects finished", "Fourteen projects in one go. Somebody pressed the dev button, didn't they?");
+            // the suite is a test mod: give every item the source a player would see (the gallery shots must not name the harness)
+            foreach (var it in DispatchStore.All.ToList())
+            {
+                switch (it.Category)
+                {
+                    case "hospitality": DispatchTestApi.SetSource(it, "juliusberger00.hearthharbor", "Hearth & Harbor"); break;
+                    case "bank": DispatchTestApi.SetSource(it, "juliusberger00.silverline", "Silverline"); break;
+                    case "hospital": DispatchTestApi.SetSource(it, "juliusberger.rimward", "RimWard"); break;
+                    case "devil": DispatchTestApi.SetSource(it, "juliusberger00.definitelynotdevmode", "Definitely Not Dev Mode"); break;
+                    default: DispatchTestApi.SetSource(it, DispatchClassifier.Vanilla, "RimWorld"); break;
+                }
+            }
             // let the Normal ones toast out and dock (engine clock)
             DispatchTestApi.AdvanceClock(DispatchSettings.Current.toastSeconds + 5f);
         }

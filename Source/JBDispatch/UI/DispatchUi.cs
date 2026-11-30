@@ -51,7 +51,7 @@ namespace JBDispatch
             return sb.ToString();
         }
 
-        static readonly Dictionary<string, string> modNames = new Dictionary<string, string>();
+        internal static readonly Dictionary<string, string> modNames = new Dictionary<string, string>();
         /// <summary>Display name of a source packageId ("vanilla" → "RimWorld").</summary>
         public static string SourceName(string packageId)
         {

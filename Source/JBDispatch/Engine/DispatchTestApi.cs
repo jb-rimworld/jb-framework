@@ -35,6 +35,15 @@ namespace JBDispatch
             DispatchClassifier.ResetCaches();
         }
 
+        /// <summary>Gives an item another source mod and its display name (gallery fixtures: the suites themselves are a test mod).</summary>
+        public static void SetSource(DispatchItem item, string source, string sourceName)
+        {
+            if (item == null) return;
+            item.Source = source; item.SourceName = sourceName;
+            if (!string.IsNullOrEmpty(source) && !string.IsNullOrEmpty(sourceName)) DispatchUi.modNames[source] = sourceName;
+            DispatchStore.Touch();
+        }
+
         /// <summary>What quitting the game does to the engine's state: everything of the running game is let go.</summary>
         public static void ReleaseGame() => DispatchStore.Release(Verse.Current.Game);
 

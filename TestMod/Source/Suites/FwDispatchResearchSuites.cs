@@ -570,7 +570,7 @@ namespace JBFramework.Testing
                 var b = DispatchResearchTestUtil.Bundles();
                 t.Check(b.Count == 1 && b[0].Count == 3, "phase 1: one bundle of 3");
                 t.SaveGame(SaveName);
-                string key = DispatchSidecar.WorldKey();
+                string key = DispatchSidecar.GameKey();   // the file is per game: <worldKey>_<fingerprint hash>
                 try
                 {
                     File.Copy(DispatchSidecar.LastPath, Path.Combine(GenFilePaths.SavedGamesFolderPath, FwDispatchSidecarSuite.CarryPrefix + key + ".xml"), true);

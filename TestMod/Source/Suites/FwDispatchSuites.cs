@@ -620,6 +620,7 @@ namespace JBFramework.Testing
                 DispatchView.Snooze("devil", 60000);
                 DispatchSidecar.Extra["research.queue"] = "Electricity,Batteries";
                 DispatchSidecar.Extra["research.rimlingImported"] = "1";
+                DispatchSidecar.Extra["research.stopped"] = "1";   // a Stop: the research driver leaves the loaded queue alone, so the raw round trip shows
                 t.Check(DispatchStore.ItemOf(unread)?.Docked == true && DispatchStore.ItemOf(unread).Hidden && Find.LetterStack.LettersListForReading.Contains(unread), "phase 1: the unread Low letter docked, hidden in the stack");
                 t.Check(!Find.LetterStack.LettersListForReading.Contains(read), "phase 1: the read Low letter left the stack");
                 int writes = DispatchSidecar.Writes;
@@ -665,7 +666,8 @@ namespace JBFramework.Testing
             var bundle = DispatchStore.All.FirstOrDefault(i => i.BundleKey == "sc.bundle");
             t.Check(bundle != null && bundle.Count == 3 && bundle.Children.Count == 3 && bundle.Children[2].Label == "Sidecar project 3", "the research bundle came back with 3 children");
             t.Check(DispatchView.IsSnoozed("devil"), "the snooze came back");
-            t.Check(DispatchSidecar.Extra.TryGetValue("research.queue", out var rq) && rq == "Electricity,Batteries" && DispatchSidecar.Extra.TryGetValue("research.rimlingImported", out var ri) && ri == "1", "the research queue and the Rimling flag came back");
+            t.Check(DispatchSidecar.Extra.TryGetValue("research.queue", out var rq) && rq == "Electricity,Batteries" && DispatchSidecar.Extra.TryGetValue("research.rimlingImported", out var ri) && ri == "1"
+                && DispatchSidecar.Extra.TryGetValue("research.stopped", out var rs) && rs == "1", "the research queue, the Stop and the Rimling flag came back (" + string.Join(";", DispatchSidecar.Extra.Select(kv => kv.Key + "=" + kv.Value)) + ")");
             string rws = GenFilePaths.FilePathForSavedGame(t.LoadedSave);
             string text = File.Exists(rws) ? File.ReadAllText(rws) : null;
             t.Check(text != null && text.IndexOf("JBDispatch", StringComparison.OrdinalIgnoreCase) < 0, "the save file has nothing of JBDispatch (" + (text?.Length ?? 0) + " chars)");

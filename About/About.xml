@@ -21,7 +21,7 @@
   <loadAfter>
     <li>brrainz.harmony</li>
   </loadAfter>
-  <description>The shared foundation of the RimWorld mods by Julius Berger. It adds no items, buildings or events. It does, since 1.3, bring one thing of its own: Dispatch, a notification center that sorts, counts and folds letters and messages (raids, deaths, traders and quests stay loud), switched on. Not your taste? Mod settings → JB Framework → Dispatch, off, and every unread letter is back in the vanilla column. Steam installs it when you subscribe to a mod that needs it. If a mod you already had was updated to need it, that mod stays switched off (your colony loses nothing) and shows one message at the main menu with a button that installs this framework and restarts the game. Without Steam: https://github.com/jb-rimworld/jb-framework#install
+  <description>The shared foundation of the RimWorld mods by Julius Berger. It adds no items, buildings or events. Since 1.3 it does bring one thing of its own, switched on: Dispatch, a notification center that sorts, counts and folds letters and messages (raids, deaths and quests stay loud). Not your taste? Mod settings → JB Framework → Dispatch, off: every unread letter is back in the vanilla column. Steam installs it when you subscribe to a mod that needs it. If a mod you had was updated to need it, that mod waits switched off (your colony loses nothing) with one message at the main menu and a button that installs this framework and restarts. Without Steam: https://github.com/jb-rimworld/jb-framework#install
 
 What it gives those mods:
 - the settings window from Hearth and Harbor: sidebar, search, presets, areas you can switch off as a whole, values per save
@@ -29,9 +29,7 @@ What it gives those mods:
 - a diagnosis report you can copy into a bug report (no personal paths)
 - a Compatibility page that says which DLCs and mods were detected
 
-Mod settings, JB Framework: every mod that uses it, which areas are on, failed patches, one combined report.
+Built and tested on RimWorld 1.7. The 1.6 build is best effort: compiled against 1.6 and checked statically; settings windows and welcome cards were also tested in a real 1.6 game.
 
-Built and tested on RimWorld 1.7. The 1.6 build is best effort: compiled against RimWorld 1.6 and checked statically (every game method it patches or reads exists in 1.6); the settings windows and the welcome cards were also tested by hand in a real 1.6 game.
-
-For modders: MIT licence, source and documentation at https://github.com/jb-rimworld/jb-framework. A stable public API (additive only), XML docs, three sample mods, an in-game test harness, and a missing-framework guard your mod compiles in.</description>
+For modders (MIT licence): https://github.com/jb-rimworld/jb-framework, with a stable additive API, sample mods, an in-game test harness and a missing-framework guard your mod compiles in.</description>
 </ModMetaData>
