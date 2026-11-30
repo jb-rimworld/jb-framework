@@ -1,0 +1,49 @@
+<Project>
+  <!--
+    Build of the Dispatch engine (Source/JBDispatch/JBDispatch.csproj): the notification center shipped byte-identical in JB Framework
+    (beside JBFramework.dll) and in the standalone mod "Dispatch". It references the game and Harmony only, NEVER JBFramework.
+    SPDX-License-Identifier: MIT
+
+      dotnet build Source/JBDispatch -c Release                     → 1.7/Assemblies/JBDispatch.dll
+      dotnet build Source/JBDispatch -c Release -p:RimVersion=1.6   → 1.6/Assemblies/JBDispatch.dll (compile-only, best effort)
+
+    The framework project references this one (build/JBFramework.props), so building the framework builds the engine too.
+    AssemblyVersion stays 1.0.0.0 forever (two copies of the DLL in one game must agree on the identity).
+  -->
+  <Import Project="$(MSBuildThisFileDirectory)JBCommon.props" />
+  <PropertyGroup>
+    <JBDispatchRoot>$([MSBuild]::NormalizeDirectory('$(MSBuildThisFileDirectory)..'))</JBDispatchRoot>
+    <JBDispatchVersion>1.0.0</JBDispatchVersion>
+    <AssemblyName>JBDispatch</AssemblyName>
+    <RootNamespace>JBDispatch</RootNamespace>
+    <OutputPath>$(JBDispatchRoot)$(RimVersion)/Assemblies/</OutputPath>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <CopyDocumentationFileToOutputDirectory>false</CopyDocumentationFileToOutputDirectory>
+    <DocumentationFile>$(MSBuildProjectDirectory)/obj/$(RimVersion)/JBDispatch.xml</DocumentationFile>
+    <!-- CS1591 stays ON: every public member is documented. -->
+    <NoWarn>$(NoWarn);CS0649;CS0169;CS0414;CS8632;CA1416</NoWarn>
+  </PropertyGroup>
+
+  <Target Name="JBDispatchIdentity" BeforeTargets="CoreCompile;BeforeBuild">
+    <PropertyGroup>
+      <_JBDGenDir>$(MSBuildProjectDirectory)/$(IntermediateOutputPath)</_JBDGenDir>
+      <_JBDAsmFile>$(_JBDGenDir)AssemblyInfo.g.cs</_JBDAsmFile>
+    </PropertyGroup>
+    <ItemGroup>
+      <_JBDAsmLine Include="// &lt;auto-generated&gt; by build/JBDispatch.props. Do not edit. SPDX-License-Identifier: MIT" />
+      <_JBDAsmLine Include="[assembly: System.Reflection.AssemblyTitle(&quot;Dispatch&quot;)]" />
+      <_JBDAsmLine Include="[assembly: System.Reflection.AssemblyProduct(&quot;Dispatch (JB)&quot;)]" />
+      <_JBDAsmLine Include="[assembly: System.Reflection.AssemblyCompany(&quot;Julius Berger&quot;)]" />
+      <_JBDAsmLine Include="[assembly: System.Reflection.AssemblyVersion(&quot;1.0.0.0&quot;)]" />
+      <_JBDAsmLine Include="[assembly: System.Reflection.AssemblyFileVersion(&quot;$(JBDispatchVersion).0&quot;)]" />
+      <_JBDAsmLine Include="[assembly: System.Reflection.AssemblyInformationalVersion(&quot;$(JBDispatchVersion)&quot;)]" />
+    </ItemGroup>
+    <MakeDir Directories="$(_JBDGenDir)" />
+    <WriteLinesToFile File="$(_JBDAsmFile)" Lines="@(_JBDAsmLine)" Overwrite="true" WriteOnlyWhenDifferent="true" />
+    <ItemGroup>
+      <Compile Remove="$(_JBDAsmFile)" />
+      <Compile Include="$(_JBDAsmFile)" />
+      <FileWrites Include="$(_JBDAsmFile)" />
+    </ItemGroup>
+  </Target>
+</Project>

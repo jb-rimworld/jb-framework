@@ -1,0 +1,4 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Dispatch engine (notification center). Build: dotnet build -c Release [-p:RimVersion=1.6]. Never references JBFramework. SPDX-License-Identifier: MIT -->
+  <Import Project="$(MSBuildProjectDirectory)/../../build/JBDispatch.props" />
+</Project>
