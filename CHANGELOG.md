@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.3.0 (2026-11-30)
+- New: **Dispatch**, a notification center for every letter and message, from vanilla and from every mod. Raids, deaths, traders, quests and anything with a timer or a choice still arrive exactly like vanilla letters. Everything else is sorted into categories (threats, health, quests, trade, colonists, events, research, hospitality, bank, hospital, healing, other mods, ...) and waits as a small counted tile on the right instead of a wall of envelopes.
+- Ordinary letters show for 15 seconds, then dock into their category with a soft ping instead of the vanilla sound, and never pause the game. Message spam from one category folds into one line ("Hearth & Harbor: 6 new"); your own input errors ("Cannot build there") are never touched. Everything still lands in the History tab.
+- Click a tile for the drawer (cards, search, filters, the letter's own choice buttons, jump, pin, dismiss), hover for the latest five, right-click to mark the category read, shift+right-click to snooze it or mute one kind. A full history window has every category and every mod in a sidebar.
+- The bell on a card makes that kind of notification quieter or louder for good. Floors stay: a raid or a letter that needs an answer can never be muted.
+- Focus mode (by hand, or on its own while a big threat is on the map) keeps everything below Important quiet and tells you afterwards what you missed.
+- Research: finished projects no longer open a pausing window, twelve finished at once become one bundle, and a research queue (shift+click in the research tab, ctrl+click to put a project first) keeps the benches busy. It steps aside for Research Whatever, Vanilla Research Panel (Queue), ResearchPal and friends, Auto Close Research Popup and Rimling's own research assist.
+- Presets Vanilla (history only), Balanced, Quiet and Verbose; per-category tier, letter behaviour, message mode, ping and pause; sounds with a master volume and do-not-disturb. All of it is in the framework's settings under "Dispatch", and the whole area can be switched off: then every letter is a plain vanilla letter again.
+- Nothing of Dispatch is written into your save. Read flags, snoozes and the research queue live in a small file beside it (`Config/JBDispatch/`), so removing the framework or switching Dispatch off never breaks a save.
+- Also available on its own as the mod "Dispatch" for players without JB Framework. With the framework active, that mod steps aside automatically.
+- For modders: `KitDispatch` (`RegisterCategory`, `Tag`, `Send`, `Unread`, `Active`, and the research queue `Queue`, `Enqueue`, `Dequeue`, `ClearQueue`, `QueueActive`) and `KitDispatchTier` (API level 4). Your mod needs none of it to be sorted: Dispatch recognises the sending mod by itself.
+- Nothing changes for mods built on the framework: no rebuild or update of them needed.
+
 ## 1.2.0 (2026-11-29)
 - New for mods that heal (Luciferium, medical beds, healing stations): one shared rule book for what passive healing may cure. Gut worms, muscle parasites, the flu and its relatives, mechanites, heart attacks, lung rot, chronic conditions, scars and modded conditions are recognised the same way everywhere, and cured like vanilla's healer serum does (a cataract goes from both eyes at once).
 - Never cured, whatever a mod's settings say: anesthesia, addictions and tolerances, implants and bionics, psylinks and neural heat, pregnancy and the states around it, sterilisation, gene and ritual states, Anomaly's story states, hidden or undiagnosed conditions, and the life support of More Injuries: Organ Failure (ventilator, dialysis, ECMO).

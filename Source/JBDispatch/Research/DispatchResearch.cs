@@ -254,6 +254,7 @@ namespace JBDispatch
         static void ImportRimling()
         {
             if (DispatchSidecar.Extra.TryGetValue(ImportedKey, out var done) && done == "1") return;
+            if (!DispatchResearchCompat.Current.RimlingImportAllowed) return;   // Rimling still runs its own queue: import the day it drops it
             var type = GenTypes.GetTypeInAnyAssembly(RimlingTypeName);
             if (type == null) return;
             var comp = Current.Game.GetComponent(type);

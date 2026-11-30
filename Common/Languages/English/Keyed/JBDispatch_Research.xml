@@ -20,7 +20,7 @@
   <JBD.Research.Note.AutoPick>Research Whatever does this.</JBD.Research.Note.AutoPick>
   <JBD.Research.Note.NoRw>Only matters with Research Whatever.</JBD.Research.Note.NoRw>
   <JBD.Research.Note.Queue>Off: {0} brings its own queue and research tab. Dispatch still bundles finished projects.</JBD.Research.Note.Queue>
-  <JBD.Research.Note.Rimling>Rimling is active: its queue was imported once; both queues now exist, so switch one off.</JBD.Research.Note.Rimling>
+  <JBD.Research.Note.Rimling>Rimling is active, but its research assist is off: Dispatch runs the queue (Rimling's old queue was imported once).</JBD.Research.Note.Rimling>
   <JBD.Research.Panel.Clear>Clear</JBD.Research.Panel.Clear>
   <JBD.Research.Panel.Hint>Shift+click queues a project, ctrl+click puts it first</JBD.Research.Panel.Hint>
   <JBD.Research.Panel.Now>Now: {0} ({1}%)</JBD.Research.Panel.Now>
@@ -43,4 +43,6 @@
   <JBD.Research.Strategy>Pick rule</JBD.Research.Strategy>
   <JBD.Research.Title>Research</JBD.Research.Title>
   <JBD.Research.Window>Merge window: {0} h</JBD.Research.Window>
+  <JBD.Research.Note.RimlingQueue>Off: Rimling's research assist runs the queue and the auto-pick, so Dispatch keeps out of its way. Finished projects are still bundled. Switch Rimling's off (its queue and auto-pick settings) to use this one.</JBD.Research.Note.RimlingQueue>
+  <JBD.Research.Note.AutoPickRimling>Rimling does this.</JBD.Research.Note.AutoPickRimling>
 </LanguageData>

@@ -56,7 +56,7 @@ FORBIDDEN_STRINGS = ["JBFramework.Testing", "KitTestRunner", "KitTestSuite", "Ki
 FRAMEWORK_ALLOWED_STRINGS = {"JBFramework.Testing"}
 FRAMEWORK_EXCLUDES = ["/sample/", "/build/", "/api/", "/TestMod/", "/src/", "/docs/", "/guard/", "/standalone/", "/API.md"]
 FRAMEWORK_ROOT_ALLOWED = {"sample", "build", "api", "TestMod", "docs", "guard", "standalone", "API.md"}
-RSYNC_EXCLUDES = ["/Source/", "/Workshop/", "/tools/", "obj/", "bin/", ".git/", "*.csproj", "_frozen16/", "*.pre-kit", "*.pdb", ".DS_Store",
+RSYNC_EXCLUDES = ["/Source/", "/Workshop/", "/tools/", "obj/", "bin/", ".git/", "/.git", "*.csproj", "_frozen16/", "*.pre-kit", "*.pdb", ".DS_Store",
                   ".gitignore", ".gitattributes"]
 TEX_TAGS = {"texPath", "uiIconPath", "iconPath"}
 TEX_EXT = (".png", ".jpg", ".jpeg", ".psd", ".tga", ".bmp")
@@ -102,6 +102,8 @@ def load_folders(mod):
 
 def find_csproj(mod, forced):
     if forced: return forced
+    fwcs = os.path.join(mod, "Source", "JBFramework", "JBFramework.csproj")
+    if is_framework(mod) and os.path.isfile(fwcs): return fwcs   # it builds JBDispatch by ProjectReference; the gate is step 2 (package_dispatch.py)
     cands = []
     for d, ds, fs in os.walk(os.path.join(mod, "Source")):
         ds[:] = [x for x in ds if x not in ("obj", "obj17", "bin", "_frozen16")]
@@ -551,6 +553,7 @@ def main(argv):
     mod = os.path.abspath(pos[0])
     if not os.path.isfile(os.path.join(mod, "About", "About.xml")): print("not a mod folder (About/About.xml missing):", mod); return 2
     name = os.path.basename(mod)
+    if is_framework(mod): name = fw_identity()["JBFrameworkAssemblyName"]   # a worktree folder (FW_wt_x) still releases as Upload/JBFramework
     rroot = os.path.abspath(a.get("--release-root") or os.path.join(os.path.dirname(mod), "_Release"))
     dry = "--dry" in a
     changelog = load("changelog")

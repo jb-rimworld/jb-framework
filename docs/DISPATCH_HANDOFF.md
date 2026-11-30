@@ -156,3 +156,18 @@ All suites are `ExplicitOnly` (they never run with `test all`).
 - Standalone package (`standalone/`, `tools/package_dispatch.py`, `JBDispatchGate.dll`) is not built yet (contract 5).
 - About/README/CHANGELOG untouched; `Identity.props` has API level 4 but version still 1.2.0 (orchestrator bumps to 1.3.0 and runs
   `public_api.py generate` once more for the header line).
+
+## 7. Integration (branch `dispatch/int`, 30.11.2026)
+
+- Merged `dispatch/ui`, `dispatch/research`, `dispatch/pkg` (no conflicts). Framework 1.3.0, API level 4.
+- Research settings section registered from `DispatchSettingsUi`'s static constructor (`DispatchResearchUi.RegisterSettingsSection`, id
+  `research`, order 100; the page draws the heading). `SectionY("research")` works for registered sections.
+- `KitDispatch` research queue wrappers: `Queue`, `Enqueue`, `Dequeue`, `ClearQueue`, `QueueActive` (API level 4, in `api/Since.txt`).
+- Bundle pulse: a `Report` merge restarts the tile's attention phase at most once per `DispatchStore.MergePulseSeconds` (30 real s) per category.
+- Rimling: `DispatchResearchCompat.RimlingAssist` (type `Rimling.Core.GameComponent_Rimling` present and Rimling's `researchQueueUi` or
+  `researchAutoPick` on, read by reflection from `Rimling.Core.RimlingMod.Settings`) defers queue driver and auto-pick like VRPQ /
+  Research Whatever (note in settings); bundling and letter adoption stay. The one-time import runs only while Rimling's queue is off
+  (`RimlingImportAllowed`). Test seam `DispatchResearchTestApi.SetRimlingAssist`.
+- `package_dispatch.py` ships all `JBDispatch*.xml` Keyed files (EN+DE, key parity checked), every `JBDispatch*` sound def, all sounds and
+  textures, and checks texture paths named in the engine. `release.py` picks `Source/JBFramework/JBFramework.csproj` for the framework,
+  names the package `Upload/JBFramework` from a worktree and excludes a worktree's `.git` file.

@@ -20,6 +20,7 @@ namespace JBDispatch
         static readonly Dictionary<string, DispatchItem> bySynthetic = new Dictionary<string, DispatchItem>();
         static readonly Dictionary<string, int> snoozes = new Dictionary<string, int>();          // category → until tick, -1 = this session
         static readonly Dictionary<string, float> attentionUntil = new Dictionary<string, float>(); // category → realtime
+        static readonly Dictionary<string, float> mergePulseAt = new Dictionary<string, float>();   // category → realtime of the last bundle pulse
         static int nextId = 1, nextSynthetic = 1;
         static bool internalRemoval;
         static int pruneFrame;
@@ -28,6 +29,8 @@ namespace JBDispatch
         public const int MaxItems = 1500;
         /// <summary>Real seconds of a tile's attention phase.</summary>
         public const float AttentionSeconds = 2f;
+        /// <summary>Real seconds between two attention phases a growing bundle may start on its tile (Report merges).</summary>
+        public const float MergePulseSeconds = 30f;
 
         /// <summary>Change counter: rises on every change the UI may want to redraw (cache your lists by it).</summary>
         public static int Version { get; private set; }
@@ -42,7 +45,7 @@ namespace JBDispatch
         /// <summary>Drops everything (new game object, tests).</summary>
         internal static void Clear()
         {
-            items.Clear(); byLetter.Clear(); byMessageId.Clear(); bySynthetic.Clear(); snoozes.Clear(); attentionUntil.Clear();
+            items.Clear(); byLetter.Clear(); byMessageId.Clear(); bySynthetic.Clear(); snoozes.Clear(); attentionUntil.Clear(); mergePulseAt.Clear();
             focusManual = false; focusAuto = false; focusNew = 0;
             DispatchMessages.Reset();
             stateGame = Current.Game;
@@ -166,7 +169,7 @@ namespace JBDispatch
                     b.Tick = Now;
                     items.RemoveAt(i); items.Add(b);   // newest
                     Touch();
-                    if (b.CountsOnBadge) NewUnread(b, eff == DispatchTier.Normal);
+                    if (b.CountsOnBadge) NewUnread(b, eff == DispatchTier.Normal && MergePulse(b.Category));
                     return b;
                 }
             }
@@ -174,8 +177,25 @@ namespace JBDispatch
             it.BundleKey = bundleKey;
             if (bundleKey != null) { it.Children = new List<DispatchChild> { child }; it.Count = 1; }
             if (it.CountsOnBadge) NewUnread(it, eff == DispatchTier.Normal);
+            if (bundleKey != null && it.CountsOnBadge && eff == DispatchTier.Normal) mergePulseAt[cat] = UnityEngine.Time.realtimeSinceStartup;
             return it;
         }
+
+        /// <summary>
+        /// A bundle grew: true (and remembered) when its tile may pulse again, i.e. at most once per <see cref="MergePulseSeconds"/> real
+        /// seconds per category, counted from the bundle's first pulse.
+        /// </summary>
+        static bool MergePulse(string category)
+        {
+            float now = UnityEngine.Time.realtimeSinceStartup;
+            if (category != null && mergePulseAt.TryGetValue(category, out var last) && now - last < MergePulseSeconds) return false;
+            if (category != null) mergePulseAt[category] = now;
+            return true;
+        }
+
+        internal static void ResetMergePulse() => mergePulseAt.Clear();
+        internal static void AgeMergePulse(float seconds) { foreach (var k in new List<string>(mergePulseAt.Keys)) mergePulseAt[k] -= seconds; }
+        internal static void ClearAttention() { attentionUntil.Clear(); Touch(); }
 
         /// <summary>Changes the label (and text, when not null) of a synthetic item.</summary>
         public static void Relabel(DispatchItem it, string label, string text)

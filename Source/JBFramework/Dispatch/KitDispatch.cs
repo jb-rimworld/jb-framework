@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 using System;
+using System.Collections.Generic;
 using Verse;
 
 namespace JBFramework
@@ -75,6 +76,48 @@ namespace JBFramework
         public static bool Active
         {
             get { try { return JBDispatch.Dispatch.Active; } catch { return false; } }
+        }
+
+        /// <summary>
+        /// The research queue (project defNames, next first): when the running project finishes, the next one starts on the following tick.
+        /// A copy; empty while Dispatch is off. The queue is stored beside the save (per world), never inside it.
+        /// </summary>
+        public static IReadOnlyList<string> Queue
+        {
+            get { try { return JBDispatch.DispatchResearch.Queue; } catch { return new List<string>(); } }
+        }
+
+        /// <summary>
+        /// Queues a research project by defName (with its missing prerequisites in front when the player wants that). False when it was
+        /// refused (unknown, finished, not queueable, queue full) or Dispatch is off.
+        /// </summary>
+        public static bool Enqueue(string defName)
+        {
+            try { return JBDispatch.DispatchResearch.Enqueue(defName); }
+            catch (Exception e) { Framework.Self?.Guard.Fail(KitMod.Core, "KitDispatch.Enqueue", e); return false; }
+        }
+
+        /// <summary>Removes a research project from the queue. False when it was not queued.</summary>
+        public static bool Dequeue(string defName)
+        {
+            try { return JBDispatch.DispatchResearch.Dequeue(defName); }
+            catch (Exception e) { Framework.Self?.Guard.Fail(KitMod.Core, "KitDispatch.Dequeue", e); return false; }
+        }
+
+        /// <summary>Empties the research queue (the running project is untouched).</summary>
+        public static void ClearQueue()
+        {
+            try { JBDispatch.DispatchResearch.ClearQueue(); }
+            catch (Exception e) { Framework.Self?.Guard.Fail(KitMod.Core, "KitDispatch.ClearQueue", e); }
+        }
+
+        /// <summary>
+        /// True when the research queue actually drives research: Dispatch runs, the queue is switched on and no other mod owns the queue
+        /// (Vanilla Research Panel, ResearchPal and friends, Rimling's research assist). Queued entries are kept either way.
+        /// </summary>
+        public static bool QueueActive
+        {
+            get { try { return JBDispatch.DispatchResearch.QueueActive; } catch { return false; } }
         }
 
         sealed class Nothing : IDisposable { public void Dispose() { } }

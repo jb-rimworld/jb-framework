@@ -11,13 +11,16 @@ Output DIR (default <22_RimWorld>/_Release/R_2026-11-30/Upload/Dispatch; it is e
   Content/Always/Languages   the gate's two Keyed texts (JBDispatchGate.xml, English + German)
   Content/Gate/<v>/Assemblies/JBDispatchGate.dll   the gate (game only: no Harmony, no JB Framework)
   Content/<v>/Assemblies/JBDispatch.dll            the engine, byte-identical with the one in the framework package
-  Content/Common/            Defs/SoundDefs/JBDispatch_Sounds.xml, Sounds/JBDispatch, Textures/JBDispatch, Languages/*/Keyed/JBDispatch.xml
+  Content/Common/            Defs/SoundDefs/JBDispatch*.xml, Sounds/JBDispatch, Textures/JBDispatch,
+                             Languages/<EN,DE>/Keyed/JBDispatch.xml, JBDispatch_UI.xml, JBDispatch_Research.xml
                              (only the Dispatch keys: JBFramework_Dispatch.xml stays in the framework)
 
 With JB Framework active only the always-folders load, so the standalone stays silent and every type exists once (the framework brings the
 engine from its own copy). The gate then only warns when that framework is too old (API level below 4).
 
 Checks (any failure stops with exit 1 before the package counts as done):
+  * completeness: every Common/Languages/*/Keyed/JBDispatch*.xml, every Common/Defs/SoundDefs/JBDispatch*.xml and every file under
+    Textures/JBDispatch and Sounds/JBDispatch is shipped, both languages have all three Keyed files with the same keys;
   * byte identity: JBDispatch.dll per version and every shared asset equal their source in the repo AND, when a framework package exists
     (--framework-package, default <out>/../JBFramework), the copy inside it;
   * the engine and the gate bind to neither JB Framework (engine) nor Harmony (gate and engine's package has Harmony as the only dependency);
@@ -33,6 +36,7 @@ RW = R.parent                                              # 22_RimWorld
 VERSIONS = ["1.6", "1.7"]
 FRAMEWORK_ID = "juliusberger.jbframework"
 LANGS = ["English", "German (Deutsch)"]                    # the Dispatch Keyed files exist in these language folders
+KEYED = ["JBDispatch.xml", "JBDispatch_UI.xml", "JBDispatch_Research.xml"]   # engine, UI and research texts (JBD.*)
 MAX_REL = 140
 FORBIDDEN = [b"JBFramework.Testing", b"KitTestRunner", b"KitTestSuite", b"KitSuites", b"SaveFingerprint", b"JB_TEST", b"JB_UI_SHOTS", b"JB_PROBE",
              "JBFramework.Testing".encode("utf-16-le"), "JB_TEST".encode("utf-16-le")]
@@ -124,22 +128,49 @@ def main():
         shutil.copy2(src, dst)
         shared.append((rel, src))
 
-    snd = R / "Common" / "Defs" / "SoundDefs" / "JBDispatch_Sounds.xml"
-    copy_shared(snd, "Common/Defs/SoundDefs/JBDispatch_Sounds.xml")
+    snd_defs = sorted((R / "Common" / "Defs" / "SoundDefs").glob("JBDispatch*.xml"))
+    if not snd_defs:
+        die("no Common/Defs/SoundDefs/JBDispatch*.xml")
+    for snd in snd_defs:
+        copy_shared(snd, "Common/Defs/SoundDefs/" + snd.name)
     for root in ("Sounds/JBDispatch", "Textures/JBDispatch"):
-        for f in sorted((R / "Common" / root).rglob("*")):
-            if f.is_file() and f.name != ".DS_Store":
-                copy_shared(f, "Common/" + f.relative_to(R / "Common").as_posix())
+        files = [f for f in sorted((R / "Common" / root).rglob("*")) if f.is_file() and f.name != ".DS_Store"]
+        if not files:
+            die(f"no files under Common/{root}")
+        for f in files:
+            copy_shared(f, "Common/" + f.relative_to(R / "Common").as_posix())
+    keys_of = {}
     for lang in LANGS:
-        src = R / "Common" / "Languages" / lang / "Keyed" / "JBDispatch.xml"
-        if not src.is_file():
-            die(f"missing {src}")
-        copy_shared(src, f"Common/Languages/{lang}/Keyed/JBDispatch.xml")
-    # the Dispatch defs the package ships: every def a texture or sound path points to must exist in the package
-    sounds_txt = snd.read_text(encoding="utf-8")
-    for clip in re.findall(r"<clipPath>\s*([^<\s]+)\s*</clipPath>", sounds_txt):
-        if not any((C / "Sounds").glob(clip + ".*")):
-            die(f"sound clip {clip} of JBDispatch_Sounds.xml is not in the package")
+        kdir = R / "Common" / "Languages" / lang / "Keyed"
+        present = sorted(f.name for f in kdir.glob("JBDispatch*.xml"))
+        extra = [n for n in present if n not in KEYED]
+        if extra:
+            die(f"{lang}: Dispatch Keyed file(s) {extra} not in the package list KEYED (add them)")
+        for name in KEYED:
+            src = kdir / name
+            if not src.is_file():
+                die(f"missing {src}")
+            copy_shared(src, f"Common/Languages/{lang}/Keyed/{name}")
+            keys_of.setdefault(name, {})[lang] = set(re.findall(r"<([A-Za-z0-9_.]+)>", src.read_text(encoding="utf-8"))) - {"LanguageData"}
+    for name, per in keys_of.items():
+        en = per.get("English", set())
+        for lang, ks in per.items():
+            if ks != en:
+                die(f"{lang}/{name}: keys differ from English (missing {sorted(en - ks)[:5]}, extra {sorted(ks - en)[:5]})")
+    # the Dispatch defs the package ships: every sound path they point to must exist in the package
+    for snd in snd_defs:
+        for clip in re.findall(r"<clipPath>\s*([^<\s]+)\s*</clipPath>", snd.read_text(encoding="utf-8")):
+            if not any((C / "Sounds").glob(clip + ".*")):
+                die(f"sound clip {clip} of {snd.name} is not in the package")
+    # every texture path the engine names (JBDispatch/...) must be in the package
+    tex = {f.relative_to(C / "Textures").with_suffix("").as_posix() for f in (C / "Textures").rglob("*.png")}
+    used = set()
+    for cs in (R / "Source" / "JBDispatch").rglob("*.cs"):
+        used |= {u.rstrip("/") for u in re.findall(r'"(JBDispatch/[A-Za-z0-9_/]+)"', cs.read_text(encoding="utf-8"))}
+    missing_tex = sorted(u for u in used if u not in tex and not any(t.startswith(u + "/") for t in tex))
+    if missing_tex:
+        die(f"texture paths named in Source/JBDispatch but not packaged: {missing_tex[:10]}")
+    print(f"shared assets: {len(shared)} files ({len(snd_defs)} sound def file(s), {len(KEYED) * len(LANGS)} Keyed files, {len(tex)} textures)")
 
     for lang in LANGS:                                      # the gate's texts: always loaded
         src = R / "standalone" / "Languages" / lang / "Keyed" / "JBDispatchGate.xml"

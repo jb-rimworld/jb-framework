@@ -24,7 +24,7 @@ namespace JBDispatch
         static float viewH = 1400f;
         /// <summary>Scrolls the page to <paramref name="y"/> (tests and "Category settings" links).</summary>
         public static void ScrollTo(float y) { scroll.y = Mathf.Max(0f, y); }
-        /// <summary>The y of a section heading in the last draw ("categories", "kinds", "rail", "focus", "sound", "compat"), or -1.</summary>
+        /// <summary>The y of a section heading in the last draw ("categories", "kinds", "rail", "focus", "sound", "compat", or a registered section's id such as "research"), or -1.</summary>
         public static float SectionY(string id) => sectionY.TryGetValue(id, out var v) ? v : -1f;
         static readonly Dictionary<string, float> sectionY = new Dictionary<string, float>();
         /// <summary>Height of the content in the last draw (for tests).</summary>
@@ -36,6 +36,7 @@ namespace JBDispatch
 
         sealed class Section { public string Id, TitleKey, TitleEn; public int Order; public DispatchSettingsSection Draw; }
         static readonly List<Section> sections = new List<Section>();
+        static DispatchSettingsUi() { try { DispatchResearchUi.RegisterSettingsSection(); } catch { } }
 
         /// <summary>
         /// Adds a section (or replaces one with the same <paramref name="id"/>). Order: research = 100 (between sounds and compatibility).
@@ -86,6 +87,7 @@ namespace JBDispatch
 
         static float Extra(Section sec, float y, float w)
         {
+            sectionY[sec.Id] = y;
             y = DispatchStyle.Heading(0f, y, w, DispatchText.T(sec.TitleKey ?? "", sec.TitleEn ?? sec.Id));
             try { y = sec.Draw(0f, y, w); }
             catch (Exception e) { DispatchEngine.Fail("Settings." + sec.Id, e); y += 24f; }

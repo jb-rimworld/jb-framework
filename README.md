@@ -11,6 +11,8 @@ A RimWorld mod that other mods list as a dependency. It gives your mod, for free
 - **healing rules** (`KitHealth`, API level 3): one shared answer to "what may passive healing cure", for drugs, medical beds and healing
   stations: injuries, scars, chronic conditions, diseases, parasites (gut worms, muscle parasites), emergencies and modded conditions, and
   what is never touched (anesthesia, addictions, implants, pregnancy, psylinks, life support, hidden or undiagnosed conditions);
+- **Dispatch** (since 1.3.0, API level 4): a notification center for every letter and message of the game and of every mod (categories,
+  counted tiles, a drawer, a full history, folded message spam, a research queue); see [Dispatch](#dispatch);
 - a **compatibility knowledge base** (60+ known mods with tags, pitfalls and advice), detection helpers and small adapters
   (Combat Extended, Humanoid Alien Races, Nice Bill Tab, Vanilla Expanded pipe networks);
 - **shared functions**: material menu after an architect dropdown pick, one architect entry per building family, a "change tier"
@@ -136,6 +138,30 @@ Register the entry with `r.Compat(name, packageId, what)` and put `[KitCompat("t
 integration: they are applied only while that mod is active (no error otherwise), and a failed one shows "failed: reason" on your
 Compatibility page instead of breaking your mod. `.Switchable()` gives the entry a switch on that page; ask `k.CompatOn(packageId)` in
 the integration's code. `KitDetect.IsActive(id)` and `KitKnown` answer the rest.
+
+<a id="dispatch"></a>
+## Dispatch
+
+Dispatch is the framework's notification center (section `dispatch`, switch it off and every letter is a plain vanilla letter again).
+Raids, deaths, traders, quests and anything with a timer or a choice stay loud vanilla letters; everything else is sorted into categories
+and waits as a counted tile in the letter column, with a drawer, a full history window, folded message bursts, focus mode, presets
+(Vanilla, Balanced, Quiet, Verbose) and a research part (no pausing "research finished" window, one bundle for many projects, a queue).
+Nothing of it is saved in the `.rws`: read flags, snoozes and the queue live beside the save in `Config/JBDispatch/<world>.xml`.
+
+The engine is a separate assembly, `JBDispatch.dll`, that references only the game and Harmony. The framework ships it next to
+`JBFramework.dll`; the same file (byte-identical) is the standalone mod **Dispatch** (`juliusberger.dispatch`, see
+[standalone/README.md](standalone/README.md)) for players without the framework, which steps aside on its own when the framework is active.
+
+Your mod needs nothing to be sorted: Dispatch finds the sending mod by itself (def, letter class, call stack). To be explicit:
+
+```csharp
+KitDispatch.RegisterCategory("mymod", "MyMod.Dispatch.Category", "MyMod/UI/DispatchIcon", KitDispatchTier.Normal);   // once, OnDefsLoaded
+using (KitDispatch.Tag("mymod", "delivery.arrived")) Find.LetterStack.ReceiveLetter(label, text, LetterDefOf.PositiveEvent, target);
+KitDispatch.Send("mymod", "invoice", "Invoice paid", text, null, KitDispatchTier.Low);   // a real vanilla letter, quiet
+KitDispatch.Enqueue("Electricity");                                                     // the research queue
+```
+
+Every call is safe when the player switched Dispatch off. Mods that call `KitDispatch` set `JBMinApiLevel` 4. Details: [API.md](API.md#dispatch).
 
 ## Depend on it
 

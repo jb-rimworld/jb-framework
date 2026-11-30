@@ -42,11 +42,16 @@
 3	JBFramework.KitHealth: method public static System.Single Priority(Verse.Hediff h)
 3	JBFramework.KitHealth: type static class JBFramework.KitHealth
 3	JBFramework.KitRemoval: method public static System.Void RemoveFromFilters(System.Func<Verse.ThingDef, System.Boolean> which, System.Collections.Generic.List<System.String> report)
+4	JBFramework.KitDispatch: method public static System.Boolean Dequeue(System.String defName)
+4	JBFramework.KitDispatch: method public static System.Boolean Enqueue(System.String defName)
 4	JBFramework.KitDispatch: method public static System.IDisposable Tag(System.String category, System.String kind)
 4	JBFramework.KitDispatch: method public static System.Int32 Unread(System.String category)
+4	JBFramework.KitDispatch: method public static System.Void ClearQueue()
 4	JBFramework.KitDispatch: method public static System.Void RegisterCategory(System.String key, System.String labelKey, System.String iconTexPath, JBFramework.KitDispatchTier defaultTier)
 4	JBFramework.KitDispatch: method public static System.Void Send(System.String category, System.String kind, System.String label, System.String text, Verse.LookTargets targets, JBFramework.KitDispatchTier tier)
 4	JBFramework.KitDispatch: property static System.Boolean Active { public get; }
+4	JBFramework.KitDispatch: property static System.Boolean QueueActive { public get; }
+4	JBFramework.KitDispatch: property static System.Collections.Generic.IReadOnlyList<System.String> Queue { public get; }
 4	JBFramework.KitDispatch: type static class JBFramework.KitDispatch
 4	JBFramework.KitDispatchTier: field public const JBFramework.KitDispatchTier Critical = 0
 4	JBFramework.KitDispatchTier: field public const JBFramework.KitDispatchTier Important = 1

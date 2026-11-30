@@ -9,6 +9,9 @@ namespace JBDispatch
         /// <summary>Replaces the "is this packageId active" test and the tab check (null = the real ones).</summary>
         public static void SetCompat(Func<string, bool> isActive, bool? tabReplaced) => DispatchResearchCompat.SetStub(isActive, tabReplaced);
 
+        /// <summary>Replaces the detection of Rimling's research assist (null, null = the real one by reflection).</summary>
+        public static void SetRimlingAssist(bool? assist, bool? queue) => DispatchResearchCompat.SetRimlingStub(assist, queue);
+
         /// <summary>Sets the Research Whatever message templates ("{0} has started a new research: {1}") instead of the Keyed texts.</summary>
         public static void SetResearchWhateverTemplates(string started, string idle) => DispatchResearchCompat.SetTemplates(started, idle);
 

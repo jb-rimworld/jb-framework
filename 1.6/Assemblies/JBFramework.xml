@@ -1946,6 +1946,30 @@
         <member name="P:JBFramework.KitDispatch.Active">
             <summary>True while Dispatch runs and changes what the player sees (switched on, not the "Vanilla" preset).</summary>
         </member>
+        <member name="P:JBFramework.KitDispatch.Queue">
+            <summary>
+            The research queue (project defNames, next first): when the running project finishes, the next one starts on the following tick.
+            A copy; empty while Dispatch is off. The queue is stored beside the save (per world), never inside it.
+            </summary>
+        </member>
+        <member name="M:JBFramework.KitDispatch.Enqueue(System.String)">
+            <summary>
+            Queues a research project by defName (with its missing prerequisites in front when the player wants that). False when it was
+            refused (unknown, finished, not queueable, queue full) or Dispatch is off.
+            </summary>
+        </member>
+        <member name="M:JBFramework.KitDispatch.Dequeue(System.String)">
+            <summary>Removes a research project from the queue. False when it was not queued.</summary>
+        </member>
+        <member name="M:JBFramework.KitDispatch.ClearQueue">
+            <summary>Empties the research queue (the running project is untouched).</summary>
+        </member>
+        <member name="P:JBFramework.KitDispatch.QueueActive">
+            <summary>
+            True when the research queue actually drives research: Dispatch runs, the queue is switched on and no other mod owns the queue
+            (Vanilla Research Panel, ResearchPal and friends, Rimling's research assist). Queued entries are kept either way.
+            </summary>
+        </member>
         <member name="M:JBFramework.KitDispatchHost.Register(JBFramework.KitRegistry)">
             <summary>Called from FrameworkMod.Register: section, page, report lines, engine start.</summary>
         </member>

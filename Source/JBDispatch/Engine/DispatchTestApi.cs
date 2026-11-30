@@ -16,6 +16,12 @@ namespace JBDispatch
         /// <summary>Runs the per-frame update now (toasts, pruning).</summary>
         public static void UpdateNow() => DispatchStore.Update();
 
+        /// <summary>Ends every attention phase now (to watch the next one start).</summary>
+        public static void ClearAttention() => DispatchStore.ClearAttention();
+
+        /// <summary>Pretends the last bundle pulse of every category happened <paramref name="seconds"/> real seconds earlier.</summary>
+        public static void AgeMergePulse(float seconds) => DispatchStore.AgeMergePulse(seconds);
+
         /// <summary>Runs the 250-tick check now (auto focus, snooze expiry) as if the tick were <paramref name="tick"/>.</summary>
         public static void TickNow(int tick) => DispatchStore.Tick(tick - tick % 250);
 

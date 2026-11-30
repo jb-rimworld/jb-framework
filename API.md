@@ -1,4 +1,4 @@
-# JB Framework API (API level 3, framework 1.2.0)
+# JB Framework API (API level 4, framework 1.3.0)
 
 Namespace `JBFramework`, assembly `JBFramework.dll` (identity: `build/Identity.props`). This is the public contract for mod authors;
 the quick start is in [README.md](README.md), the internals for contributors in [docs/CONTRIBUTING.md](docs/CONTRIBUTING.md). The snapshot
@@ -38,6 +38,7 @@ the quick start is in [README.md](README.md), the internals for contributors in 
 | `KitUI` | static | `Size(w, h)`, `Size(w, h, minW, minH, maxFracW, maxFracH)`, `Scale` (screen × global "Window size") for a mod's own windows; text measuring `TextH(text, w)` / `TextH(text, w, font)` (cached), `TextW(text)` / `TextW(text, font)`, `Cols(rect, gap, fractions…)` |
 | `KitStyle` | static | colours (`Accent` = drawing mod's accent, `AccentSoft`, `Grey`, `DimGrey`, `Good`, `Bad`, `Line`), `AccentOf(k)`, `Using(k)` (an `IDisposable` scope: draw as that mod in its own windows) and helpers `Heading`, `Section`, `LabelColored`, `Paragraph`, `Chip`, `Banner`, `Bar` |
 | `KitHealth`, `KitHealKind`, `KitHealMask`, `KitHealInfo` | static / enums / DefModExtension | API level 3: what passive healing (drugs, beds, healing stations) may cure, and the cure itself (below, "Healing rules") |
+| `KitDispatch`, `KitDispatchTier` | static / enum | API level 4: Dispatch, the notification center: own categories, tags, quiet letters, unread counts, the research queue (below, "Dispatch") |
 | `FrameworkMod`, `FrameworkSettings`, `FrameworkGame`, `FrameworkMap` | sealed | the framework's own Mod class, settings file, the one GameComponent and the one MapComponent. Created by RimWorld; their names are in settings files and saves, so they are public and never renamed. Mods do not use them. |
 
 ### KitMod (one per mod)
@@ -239,6 +240,28 @@ answer per HediffDef.
   (force a kind). Wins over every rule.
 - Mods that call it set `JBMinApiLevel` 3. Test: `jbmod <framework> fw heal` (suite `fw.heal`: every relevant vanilla and DLC def, the
   invariants over all loaded HediffDefs, More Injuries rules on stand-in defs, and real cures on a colonist).
+
+<a id="dispatch"></a>
+### Dispatch (API level 4)
+`KitDispatch` is the framework's door to Dispatch, the notification center (engine `JBDispatch.dll`, game and Harmony only, also shipped
+as the standalone mod "Dispatch"). Every member is static, never throws and does nothing harmful while the player has Dispatch switched off
+(section `dispatch`) or in the "Vanilla" preset: letters then stay plain vanilla letters.
+- **`KitDispatchTier`**: `Critical` (vanilla tile, sound and pause), `Important` (vanilla tile), `Normal` (shown a few seconds, then docks
+  into its category tile with a ping, never pauses), `Low` (straight into the badge, silent), `Muted` (history only).
+- **`RegisterCategory(key, labelKey, iconTexPath, defaultTier)`**: a category of your own; `key` is stable and lower case (players' rules
+  are stored by it); first registration wins; built-in keys (threats, deaths, health, quests, trade, colonists, events, research,
+  hospitality, bank, hospital, devil, healing, mods, system, other) cannot be replaced. Without it your letters land in `mods/<your mod>`.
+- **`Tag(category, kind)`**: an `IDisposable` scope; every letter and message sent inside it gets that category and kind (`kind` is a short
+  stable word such as `guest.left`; players can set a tier per kind). Innermost scope wins.
+- **`Send(category, kind, label, text, targets, tier)`**: sends a real vanilla letter (so it is in the History tab and survives without
+  Dispatch) with that category, kind and tier. Safety floors always apply: a category such as `threats`, a letter with a timeout or a
+  choice that needs an answer, a death or a big threat is never below `Important`.
+- **`Unread(category)`** (null = all), **`Active`** (on and not the Vanilla preset).
+- Research queue: **`Queue`** (defNames, next first, a copy), **`Enqueue(defName)`** (with missing prerequisites in front when the player
+  wants that; false when refused), **`Dequeue(defName)`**, **`ClearQueue()`**, **`QueueActive`** (false while another mod owns the queue:
+  Vanilla Research Panel (Queue), ResearchPal and friends, a replaced research tab, Rimling's research assist). The queue is stored beside
+  the save per world, never in it; the next project starts on the tick after one finishes.
+- Mods that call it set `JBMinApiLevel` 4. Tests: suites `fw.dispatch.*` (`jbmod <framework> test fw.dispatch.classify,…`).
 
 ### Random streams 
 Deterministic, save-stable random numbers (from Hearth & Harbor's JRand), for any mod:

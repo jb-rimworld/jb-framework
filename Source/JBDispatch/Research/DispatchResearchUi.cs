@@ -25,20 +25,30 @@ namespace JBDispatch
         /// used (the rect's own height is ignored): <c>y += DispatchResearchUi.DrawSection(new Rect(0f, y, w, 0f));</c>. Every change marks the
         /// settings dirty (the file is written a moment later).
         /// </summary>
-        public static float DrawSection(Rect rect) => Layout(rect, true);
+        public static float DrawSection(Rect rect) => Layout(rect, true, true);
+
+        /// <summary>
+        /// Registers this section on Dispatch's settings page (<see cref="DispatchSettingsUi.AddSection"/>, id "research", order 100); the page
+        /// draws the heading, so the section draws without its own title there.
+        /// </summary>
+        internal static void RegisterSettingsSection()
+        {
+            DispatchSettingsUi.AddSection("research", "JBD.Research.Title", "Research", 100,
+                (x, y, w) => y + Layout(new Rect(x, y, w, 0f), true, false));
+        }
 
         /// <summary>The height <see cref="DrawSection(Rect)"/> needs at this width (for the scroll view's height).</summary>
-        public static float SectionHeight(float width) => Layout(new Rect(0f, 0f, width, 0f), false);
+        public static float SectionHeight(float width) => Layout(new Rect(0f, 0f, width, 0f), false, true);
 
         /// <summary>The same section inside a <see cref="Listing_Standard"/> (takes the height it needs from the listing).</summary>
         public static void DrawSection(Listing_Standard listing)
         {
             if (listing == null) return;
             var r = listing.GetRect(SectionHeight(listing.ColumnWidth));
-            Layout(r, true);
+            Layout(r, true, true);
         }
 
-        static float Layout(Rect rect, bool draw)
+        static float Layout(Rect rect, bool draw, bool title)
         {
             float x = rect.x, w = rect.width, y = rect.y;
             var compat = DispatchResearchCompat.Current;
@@ -46,9 +56,12 @@ namespace JBDispatch
             try
             {
                 Text.Anchor = TextAnchor.UpperLeft;
-                Text.Font = GameFont.Medium;
-                if (draw) Widgets.Label(new Rect(x, y, w, 32f), DispatchText.T("JBD.Research.Title", "Research"));
-                y += 34f;
+                if (title)
+                {
+                    Text.Font = GameFont.Medium;
+                    if (draw) Widgets.Label(new Rect(x, y, w, 32f), DispatchText.T("JBD.Research.Title", "Research"));
+                    y += 34f;
+                }
                 Text.Font = GameFont.Small;
                 y = Note(x, y, w, draw, DispatchText.T("JBD.Research.Intro", "No pausing window for finished projects, a queue that keeps the benches busy, and one summary instead of twelve letters."));
 
@@ -74,7 +87,9 @@ namespace JBDispatch
 
                 bool q = DispatchResearchSettings.Queue && !compat.QueueDeferred;
                 y = Check(x, y, w, draw, DispatchText.T("JBD.Research.Queue", "Research queue"), q, compat.QueueDeferred, v => DispatchResearchSettings.Queue = v,
-                    compat.QueueDeferred ? DispatchText.T("JBD.Research.Note.Queue", "Off: {0} brings its own queue and research tab. Dispatch still bundles finished projects.", compat.QueueReason) : null);
+                    !compat.QueueDeferred ? null : compat.RimlingAssist && compat.QueueReason == "Rimling"
+                        ? DispatchText.T("JBD.Research.Note.RimlingQueue", "Off: Rimling's research assist runs the queue and the auto-pick, so Dispatch keeps out of its way. Finished projects are still bundled. Switch Rimling's off (its queue and auto-pick settings) to use this one.")
+                        : DispatchText.T("JBD.Research.Note.Queue", "Off: {0} brings its own queue and research tab. Dispatch still bundles finished projects.", compat.QueueReason));
                 bool qOn = DispatchResearchSettings.Queue && !compat.QueueDeferred;
                 if (qOn)
                 {
@@ -83,14 +98,14 @@ namespace JBDispatch
                     y = Check(x, y, w, draw, DispatchText.T("JBD.Research.Prereqs", "Queuing a project also queues what it still needs"), DispatchResearchSettings.QueueWithPrereqs, false, v => DispatchResearchSettings.QueueWithPrereqs = v, null);
                 }
                 y = Check(x, y, w, draw, DispatchText.T("JBD.Research.AutoPick", "Pick a project when nothing is researched"), DispatchResearchSettings.AutoPick && !compat.AutoPickDeferred, compat.AutoPickDeferred, v => DispatchResearchSettings.AutoPick = v,
-                    compat.AutoPickDeferred ? DispatchText.T("JBD.Research.Note.AutoPick", "Research Whatever does this.") : null);
+                    !compat.AutoPickDeferred ? null : compat.ResearchWhatever ? DispatchText.T("JBD.Research.Note.AutoPick", "Research Whatever does this.") : DispatchText.T("JBD.Research.Note.AutoPickRimling", "Rimling does this."));
                 if (DispatchResearchSettings.AutoPick && !compat.AutoPickDeferred)
                     y = Drop(x, y, w, draw, DispatchText.T("JBD.Research.Strategy", "Pick rule"), DispatchResearchSettings.Strategy,
                         new[] { DispatchResearchPick.CheapestRemaining, DispatchResearchPick.Cheapest, DispatchResearchPick.Random },
                         v => v == DispatchResearchPick.CheapestRemaining ? DispatchText.T("JBD.Research.Pick.Remaining", "Least left to pay") : v == DispatchResearchPick.Cheapest ? DispatchText.T("JBD.Research.Pick.Cheapest", "Cheapest") : DispatchText.T("JBD.Research.Pick.Random", "Anything"),
                         v => DispatchResearchSettings.Strategy = v, null, false);
-                if (compat.Rimling)
-                    y = Note(x, y, w, draw, DispatchText.T("JBD.Research.Note.Rimling", "Rimling is active: its queue was imported once; both queues now exist, so switch one off."));
+                if (compat.Rimling && !compat.RimlingAssist)
+                    y = Note(x, y, w, draw, DispatchText.T("JBD.Research.Note.Rimling", "Rimling is active, but its research assist is off: Dispatch runs the queue (Rimling's old queue was imported once)."));
             }
             finally { Text.Font = font; Text.Anchor = anchor; }
             return y - rect.y + 6f;

@@ -296,6 +296,12 @@ namespace JBFramework.Testing
                         t.Check(DispatchSettings.Current.kinds.Count >= 2, tag + ": the page lists the rules for single kinds (" + DispatchSettings.Current.kinds.Count + ")");
                         t.Shot("dispatch_ui_settings_rules_" + tag);
                         foreach (var y in KitUiTest.Frames(2)) yield return y;
+                        DispatchSettingsUi.ScrollTo(DispatchSettingsUi.SectionY("research") - 10f);
+                        foreach (var y in KitUiTest.Frames(3)) yield return y;
+                        t.Check(DispatchSettingsUi.SectionY("research") > DispatchSettingsUi.SectionY("sound") && DispatchSettingsUi.SectionY("compat") > DispatchSettingsUi.SectionY("research"),
+                            tag + ": the research section is registered between sounds and compatibility (y " + DispatchSettingsUi.SectionY("research").ToString("0") + ")");
+                        t.Shot("dispatch_ui_settings_research_" + tag);
+                        foreach (var y in KitUiTest.Frames(2)) yield return y;
                         DispatchSettingsUi.ScrollTo(0f);
                         if (bankItem != null) DispatchView.ResetKindTier(bankItem.KindKey);
                         if (evItem != null) DispatchView.ResetKindTier(evItem.KindKey);

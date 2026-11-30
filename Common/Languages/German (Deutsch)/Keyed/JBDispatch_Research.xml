@@ -20,7 +20,7 @@
   <JBD.Research.Note.AutoPick>Das übernimmt Research Whatever.</JBD.Research.Note.AutoPick>
   <JBD.Research.Note.NoRw>Zählt nur mit Research Whatever.</JBD.Research.Note.NoRw>
   <JBD.Research.Note.Queue>Aus: {0} bringt eigene Warteschlange und Forschungsfenster mit. Dispatch bündelt fertige Projekte trotzdem.</JBD.Research.Note.Queue>
-  <JBD.Research.Note.Rimling>Rimling ist aktiv: seine Warteschlange wurde einmal übernommen; jetzt gibt es zwei, schalte eine ab.</JBD.Research.Note.Rimling>
+  <JBD.Research.Note.Rimling>Rimling ist aktiv, seine Forschungshilfe aber aus: Dispatch führt die Warteschlange (Rimlings alte Warteschlange wurde einmal übernommen).</JBD.Research.Note.Rimling>
   <JBD.Research.Panel.Clear>Leeren</JBD.Research.Panel.Clear>
   <JBD.Research.Panel.Hint>Shift+Klick reiht ein Projekt ein, Strg+Klick stellt es nach vorn</JBD.Research.Panel.Hint>
   <JBD.Research.Panel.Now>Jetzt: {0} ({1} %)</JBD.Research.Panel.Now>
@@ -43,4 +43,6 @@
   <JBD.Research.Strategy>Auswahlregel</JBD.Research.Strategy>
   <JBD.Research.Title>Forschung</JBD.Research.Title>
   <JBD.Research.Window>Bündelfenster: {0} Std.</JBD.Research.Window>
+  <JBD.Research.Note.RimlingQueue>Aus: Rimlings Forschungshilfe führt Warteschlange und Auto-Auswahl, also hält sich Dispatch raus. Fertige Projekte werden trotzdem gebündelt. Schalte Rimlings Hilfe ab (Warteschlange und Auto-Auswahl), um diese zu nutzen.</JBD.Research.Note.RimlingQueue>
+  <JBD.Research.Note.AutoPickRimling>Das macht Rimling.</JBD.Research.Note.AutoPickRimling>
 </LanguageData>

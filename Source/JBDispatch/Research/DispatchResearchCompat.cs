@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 using System;
+using System.Reflection;
 using System.Text;
 using System.Text.RegularExpressions;
 using RimWorld;
@@ -10,7 +11,7 @@ namespace JBDispatch
     /// <summary>
     /// What other research mods do (contract 3.6 deferral): Research Whatever auto-picks and says so with a message, VRPQ (and the other
     /// panel mods) own the queue and the research tab, Auto Close Research Popup already removes the dialog. Decided by packageId (and by the
-    /// tab window class), pure and testable: <see cref="Evaluate"/>.
+    /// tab window class), pure and testable: <see cref="Evaluate(Func{string, bool}, bool, bool, bool)"/>.
     /// </summary>
     public sealed class DispatchResearchCompat
     {
@@ -37,16 +38,22 @@ namespace JBDispatch
         public bool Rimling;
         /// <summary>The Research main button no longer opens the vanilla research window class.</summary>
         public bool TabReplaced;
+        /// <summary>Rimling's own research assist runs (its game component exists and its queue or auto-pick setting is on).</summary>
+        public bool RimlingAssist;
+        /// <summary>Rimling's own research queue is switched on (then its queue is never imported).</summary>
+        public bool RimlingQueue;
 
         /// <summary>The queue, its driver and its tab UI step aside.</summary>
-        public bool QueueDeferred => Vrpq || PanelMod || TabReplaced;
-        /// <summary>The auto-pick steps aside (Research Whatever does it).</summary>
-        public bool AutoPickDeferred => ResearchWhatever;
+        public bool QueueDeferred => Vrpq || PanelMod || TabReplaced || RimlingAssist;
+        /// <summary>The auto-pick steps aside (Research Whatever or Rimling does it).</summary>
+        public bool AutoPickDeferred => ResearchWhatever || RimlingAssist;
+        /// <summary>The one-time import of Rimling's queue may run (Rimling is not active or its queue is off).</summary>
+        public bool RimlingImportAllowed => !RimlingQueue;
         /// <summary>The completion dialog is left alone (already removed by the other mod).</summary>
         public bool PopupLeftAlone => AutoClose;
 
         /// <summary>Who is behind the deferral of the queue, for the settings note (empty = nobody).</summary>
-        public string QueueReason => Vrpq ? "Vanilla Research Panel (Queue)" : PanelMod ? "a research panel mod" : TabReplaced ? "a mod that replaces the research tab" : "";
+        public string QueueReason => Vrpq ? "Vanilla Research Panel (Queue)" : PanelMod ? "a research panel mod" : TabReplaced ? "a mod that replaces the research tab" : RimlingAssist ? "Rimling" : "";
 
         /// <summary>Decides from an "is this packageId active" test and the tab check.</summary>
         public static DispatchResearchCompat Evaluate(Func<string, bool> isActive, bool tabReplaced)
@@ -61,6 +68,18 @@ namespace JBDispatch
             return c;
         }
 
+        /// <summary>
+        /// Like <see cref="Evaluate(Func{string, bool}, bool)"/>, plus Rimling's research assist: <paramref name="rimlingAssist"/> = its queue
+        /// or auto-pick runs, <paramref name="rimlingQueue"/> = its queue is on.
+        /// </summary>
+        public static DispatchResearchCompat Evaluate(Func<string, bool> isActive, bool tabReplaced, bool rimlingAssist, bool rimlingQueue)
+        {
+            var c = Evaluate(isActive, tabReplaced);
+            c.RimlingAssist = rimlingAssist;
+            c.RimlingQueue = rimlingQueue;
+            return c;
+        }
+
         static Func<string, bool> stub;
         static bool? stubTab;
         static DispatchResearchCompat cached;
@@ -70,8 +89,9 @@ namespace JBDispatch
         {
             get
             {
-                if (cached != null && stub == null) { cached.TabReplaced = TabReplacedNow(); return cached; }
-                var c = Evaluate(stub ?? IsActiveReal, stubTab ?? TabReplacedNow());
+                RimlingNow(out bool assist, out bool queue);
+                if (cached != null && stub == null) { cached.TabReplaced = TabReplacedNow(); cached.RimlingAssist = assist; cached.RimlingQueue = queue; return cached; }
+                var c = Evaluate(stub ?? IsActiveReal, stubTab ?? TabReplacedNow(), assist, queue);
                 if (stub == null) cached = c;
                 return c;
             }
@@ -87,6 +107,42 @@ namespace JBDispatch
             if (stubTab.HasValue) return stubTab.Value;
             try { var t = MainButtonDefOf.Research?.tabWindowClass; return t != null && t != typeof(MainTabWindow_Research); } catch { return false; }
         }
+
+        // ---------------------------------------------------------------------------------------------- Rimling's research assist
+        const string RimlingCompType = "Rimling.Core.GameComponent_Rimling", RimlingModType = "Rimling.Core.RimlingMod";
+        static bool rimlingLooked; static Type rimlingComp; static FieldInfo rimlingSettings, rimlingQueueUi, rimlingAutoPick;
+        static bool? stubRimAssist, stubRimQueue;
+
+        /// <summary>
+        /// Rimling's research assist (by reflection, read only): it runs when its game component type exists and its queue
+        /// (<c>researchQueueUi</c>) or auto-pick (<c>researchAutoPick</c>) setting is on. Unreadable settings count as on.
+        /// </summary>
+        static void RimlingNow(out bool assist, out bool queue)
+        {
+            if (stubRimAssist.HasValue || stubRimQueue.HasValue) { assist = stubRimAssist ?? false; queue = stubRimQueue ?? false; return; }
+            assist = queue = false;
+            try
+            {
+                if (!rimlingLooked)
+                {
+                    rimlingLooked = true;
+                    rimlingComp = GenTypes.GetTypeInAnyAssembly(RimlingCompType);
+                    var mod = rimlingComp == null ? null : GenTypes.GetTypeInAnyAssembly(RimlingModType);
+                    rimlingSettings = mod?.GetField("Settings", BindingFlags.Public | BindingFlags.Static);
+                    var st = rimlingSettings?.FieldType;
+                    rimlingQueueUi = st?.GetField("researchQueueUi", BindingFlags.Public | BindingFlags.Instance);
+                    rimlingAutoPick = st?.GetField("researchAutoPick", BindingFlags.Public | BindingFlags.Instance);
+                }
+                if (rimlingComp == null) return;
+                var s = rimlingSettings?.GetValue(null);
+                bool q = s == null || rimlingQueueUi == null || (bool)rimlingQueueUi.GetValue(s);
+                bool p = s == null || rimlingAutoPick == null || (bool)rimlingAutoPick.GetValue(s);
+                queue = q; assist = q || p;
+            }
+            catch { assist = queue = false; }
+        }
+
+        internal static void SetRimlingStub(bool? assist, bool? queue) { stubRimAssist = assist; stubRimQueue = queue; }
 
         internal static void SetStub(Func<string, bool> isActive, bool? tabReplaced) { stub = isActive; stubTab = tabReplaced; cached = null; rwRegex = null; rwFor = null; }
 

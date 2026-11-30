@@ -165,6 +165,25 @@ namespace JBFramework.Testing
                 t.Check(rm.GetProject() == null, "auto-pick off: nothing is started");
                 DispatchResearchSettings.AutoPick = true;
 
+                // ------------------------------------------------------------------------------ a growing bundle pulses its tile at most every 30 s
+                {
+                    DispatchTestApi.ClearAttention();
+                    var pb = Dispatch.Report("research", "pulse", "test.pulse", "pulse 1", "pulse 1", null, DispatchTier.Normal);
+                    float now0 = UnityEngine.Time.realtimeSinceStartup;
+                    t.Check(DispatchStore.AttentionUntil("research") > now0, "a new bundle starts the attention phase");
+                    DispatchTestApi.ClearAttention();
+                    Dispatch.Report("research", "pulse", "test.pulse", "pulse 2", "pulse 2", null, DispatchTier.Normal);
+                    t.Check(pb.Count == 2 && DispatchStore.AttentionUntil("research") <= now0, "a merge within 30 s does not pulse again");
+                    DispatchTestApi.AgeMergePulse(31f);
+                    Dispatch.Report("research", "pulse", "test.pulse", "pulse 3", "pulse 3", null, DispatchTier.Normal);
+                    t.Check(pb.Count == 3 && DispatchStore.AttentionUntil("research") > now0, "a merge after 30 s pulses once more");
+                    DispatchTestApi.ClearAttention();
+                    Dispatch.Report("research", "pulse", "test.pulse", "pulse 4", "pulse 4", null, DispatchTier.Normal);
+                    t.Check(pb.Count == 4 && DispatchStore.AttentionUntil("research") <= now0, "and then not again right away");
+                    DispatchView.Dismiss(pb);
+                    DispatchTestApi.ClearAttention();
+                }
+
                 // ------------------------------------------------------------------------------ deferral (stubbed packageIds)
                 var none = DispatchResearchCompat.Evaluate(_ => false, false);
                 t.Check(!none.QueueDeferred && !none.AutoPickDeferred && !none.PopupLeftAlone, "no other mod: nothing deferred");
@@ -178,6 +197,12 @@ namespace JBFramework.Testing
                 t.Check(ac.PopupLeftAlone && !ac.QueueDeferred, "Auto Close Research Popup: the dialog flag is left alone");
                 var all = DispatchResearchCompat.Evaluate(_ => true, false);
                 t.Check(all.QueueDeferred && all.AutoPickDeferred && all.PopupLeftAlone, "everything active: all three defer");
+                var rimOn = DispatchResearchCompat.Evaluate(id => id == "juliusberger00.rimling", false, true, true);
+                t.Check(rimOn.QueueDeferred && rimOn.AutoPickDeferred && !rimOn.RimlingImportAllowed && rimOn.QueueReason == "Rimling", "Rimling's assist on: queue and auto-pick defer, no import");
+                var rimPick = DispatchResearchCompat.Evaluate(id => id == "juliusberger00.rimling", false, true, false);
+                t.Check(rimPick.QueueDeferred && rimPick.AutoPickDeferred && rimPick.RimlingImportAllowed, "Rimling auto-pick only: still defer, its queue may be imported");
+                var rimOff = DispatchResearchCompat.Evaluate(id => id == "juliusberger00.rimling", false, false, false);
+                t.Check(!rimOff.QueueDeferred && !rimOff.AutoPickDeferred && rimOff.RimlingImportAllowed, "Rimling's assist off: Dispatch drives, import allowed");
 
                 // Research Whatever active: the auto-pick does not start anything, the queue still does
                 DispatchResearchTestUtil.Clean();
@@ -301,11 +326,22 @@ namespace JBFramework.Testing
                     t.Check(DispatchSidecar.Extra.TryGetValue(DispatchResearch.ImportedKey, out var fl) && fl == "1", "the imported flag is set");
                     t.Check(stub.researchQueue.Count == 5, "Rimling's list is never written to");
                     DispatchResearch.ClearQueue();
+                    // while Rimling still runs its own queue nothing is imported; the day it drops it, the import runs once
+                    DispatchResearchTestApi.SetRimlingAssist(true, true);
+                    DispatchResearchTestApi.RunRimlingImport();
+                    t.Check(DispatchResearch.Queue.Count == 0 && !DispatchSidecar.Extra.ContainsKey(DispatchResearch.ImportedKey), "Rimling's queue on: no import, flag not set");
+                    DispatchResearchTestApi.AdvanceNow();
+                    t.Check(!DispatchResearch.QueueActive, "Rimling's assist on: the queue driver is off");
+                    DispatchResearchTestApi.SetRimlingAssist(false, false);
+                    DispatchResearchTestApi.RunRimlingImport();
+                    t.Check(DispatchResearch.Queue.Count == 2, "Rimling's queue off: imported once");
+                    DispatchResearch.ClearQueue();
                 }
                 finally
                 {
                     if (added) Current.Game.components.Remove(stub);
                     DispatchResearchTestApi.SetRimlingTypeName(null);
+                    DispatchResearchTestApi.SetRimlingAssist(null, null);
                 }
             }
             finally
