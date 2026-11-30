@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Dispatch research part (contract 3.6). English fallbacks in code are identical; keep both in sync. -->
+<LanguageData>
+  <JBD.Research.AutoPick>Projekt wählen, wenn nichts erforscht wird</JBD.Research.AutoPick>
+  <JBD.Research.Bundle>Forschung: {0} Projekte abgeschlossen</JBD.Research.Bundle>
+  <JBD.Research.Bundle.Digest>Sammelbericht (eine Zusammenfassung nach Ruhe)</JBD.Research.Bundle.Digest>
+  <JBD.Research.Bundle.Label>Abgeschlossene Projekte bündeln</JBD.Research.Bundle.Label>
+  <JBD.Research.Bundle.Off>Aus (je Projekt ein Eintrag)</JBD.Research.Bundle.Off>
+  <JBD.Research.Bundle.Smart>Schlau (erstes sofort, der Rest hängt sich an)</JBD.Research.Bundle.Smart>
+  <JBD.Research.Intro>Kein pausierendes Fenster für fertige Projekte, eine Warteschlange, die die Labore beschäftigt hält, und eine Zusammenfassung statt zwölf Briefen.</JBD.Research.Intro>
+  <JBD.Research.More>... und {0} weitere</JBD.Research.More>
+  <JBD.Research.Msg.Added>Eingereiht: {0} ({1} in der Warteschlange)</JBD.Research.Msg.Added>
+  <JBD.Research.Msg.Current>{0} wird gerade erforscht.</JBD.Research.Msg.Current>
+  <JBD.Research.Msg.Full>Die Forschungs-Warteschlange ist voll ({0}).</JBD.Research.Msg.Full>
+  <JBD.Research.Msg.Moved>Jetzt ganz vorn: {0}</JBD.Research.Msg.Moved>
+  <JBD.Research.Msg.Refused>{0} lässt sich nicht einreihen.</JBD.Research.Msg.Refused>
+  <JBD.Research.Msg.Removed>Aus der Forschungs-Warteschlange entfernt: {0}</JBD.Research.Msg.Removed>
+  <JBD.Research.Next>Als Nächstes in der Forschungs-Warteschlange: {0}</JBD.Research.Next>
+  <JBD.Research.Note.AutoClose>Auto Close Research Popup entfernt das Fenster schon; Dispatch lässt es in Ruhe und faltet dessen Briefe in das Bündel.</JBD.Research.Note.AutoClose>
+  <JBD.Research.Note.AutoPick>Das übernimmt Research Whatever.</JBD.Research.Note.AutoPick>
+  <JBD.Research.Note.NoRw>Zählt nur mit Research Whatever.</JBD.Research.Note.NoRw>
+  <JBD.Research.Note.Queue>Aus: {0} bringt eigene Warteschlange und Forschungsfenster mit. Dispatch bündelt fertige Projekte trotzdem.</JBD.Research.Note.Queue>
+  <JBD.Research.Note.Rimling>Rimling ist aktiv: seine Warteschlange wurde einmal übernommen; jetzt gibt es zwei, schalte eine ab.</JBD.Research.Note.Rimling>
+  <JBD.Research.Panel.Clear>Leeren</JBD.Research.Panel.Clear>
+  <JBD.Research.Panel.Hint>Shift+Klick reiht ein Projekt ein, Strg+Klick stellt es nach vorn</JBD.Research.Panel.Hint>
+  <JBD.Research.Panel.Now>Jetzt: {0} ({1} %)</JBD.Research.Panel.Now>
+  <JBD.Research.Panel.Title>Forschungs-Warteschlange</JBD.Research.Panel.Title>
+  <JBD.Research.Pick.Cheapest>Am billigsten</JBD.Research.Pick.Cheapest>
+  <JBD.Research.Pick.Random>Irgendwas</JBD.Research.Pick.Random>
+  <JBD.Research.Pick.Remaining>Am wenigsten Rest</JBD.Research.Pick.Remaining>
+  <JBD.Research.Popup>Fenster für fertige Projekte</JBD.Research.Popup>
+  <JBD.Research.Popup.Notification>Mitteilung (ohne Pause)</JBD.Research.Popup.Notification>
+  <JBD.Research.Popup.Silent>Verwerfen (nur Verlauf)</JBD.Research.Popup.Silent>
+  <JBD.Research.Popup.Vanilla>Vanilla-Fenster behalten</JBD.Research.Popup.Vanilla>
+  <JBD.Research.Prereqs>Einreihen nimmt auch auf, was noch fehlt</JBD.Research.Prereqs>
+  <JBD.Research.Queue>Forschungs-Warteschlange</JBD.Research.Queue>
+  <JBD.Research.QueueMax>Längste Warteschlange: {0}</JBD.Research.QueueMax>
+  <JBD.Research.QueueUi>Shift+Klick reiht ein, Strg+Klick stellt nach vorn</JBD.Research.QueueUi>
+  <JBD.Research.Started>Meldungen „hat ein neues Projekt begonnen“</JBD.Research.Started>
+  <JBD.Research.Started.Fold>In Forschung zusammenfalten</JBD.Research.Started.Fold>
+  <JBD.Research.Started.Hide>Verstecken (nur Verlauf)</JBD.Research.Started.Hide>
+  <JBD.Research.Started.Vanilla>Lassen, wie sie sind</JBD.Research.Started.Vanilla>
+  <JBD.Research.Strategy>Auswahlregel</JBD.Research.Strategy>
+  <JBD.Research.Title>Forschung</JBD.Research.Title>
+  <JBD.Research.Window>Bündelfenster: {0} Std.</JBD.Research.Window>
+</LanguageData>

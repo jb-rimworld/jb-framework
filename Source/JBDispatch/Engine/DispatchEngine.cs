@@ -101,6 +101,7 @@ namespace JBDispatch
             Patch("GameDataSaveLoader.SaveGame", AccessTools.Method(typeof(GameDataSaveLoader), "SaveGame", new[] { typeof(string) }), postfix: M(typeof(P_Save), "Postfix"));
             Patch("GenScene.GoToMainMenu", AccessTools.Method(typeof(GenScene), "GoToMainMenu"), prefix: M(typeof(P_MainMenu), "Prefix"));
             Patch("Game.FinalizeInit", AccessTools.Method(typeof(Game), "FinalizeInit"), postfix: M(typeof(P_FinalizeInit), "Postfix"));
+            DispatchResearch.Apply(Patch);   // research part (contract 3.6): Research/DispatchResearch.cs
         }
 
         static HarmonyMethod M(Type t, string name)
@@ -236,11 +237,13 @@ namespace JBDispatch
         {
             static bool Prefix(Message __0, bool __1)
             {
+                DispatchResearch.MessagePrefix(__0);   // research part: tags Research Whatever's messages
                 try { return DispatchMessages.Prefix(__0, __1); }
                 catch (Exception e) { Fail("Message.Prefix", e); return true; }
             }
             static void Postfix()
             {
+                DispatchResearch.MessagePostfix();
                 if (!DispatchEngine.Intercepting) return;
                 try { DispatchMessages.Postfix(); } catch (Exception e) { Fail("Message.Postfix", e); }
             }
