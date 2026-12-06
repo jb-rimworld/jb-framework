@@ -77,7 +77,8 @@ done
 # ---- isolated game: APFS clone of the install, Mods folder emptied and filled with this run's mods only
 echo "== game clone"
 cp -cR "$G" "$W/game" || { echo "clone failed"; exit 2; }
-M="$W/game/Mods"; rm -rf "$M"; mkdir -p "$M"
+M="$W/game/Mods"; [ -d "$W/game/RimWorld.app/Data" ] && M="$W/game/RimWorld.app/Mods"
+rm -rf "$M"; mkdir -p "$M"
 rsync -a --exclude 1.4 --exclude 1.5 "$HARMONY/" "$M/Harmony/"
 mkdir -p "$M/_probe/About" "$M/_probe/1.7"; cp -R "$KIT/tools/probe/bin/1.7/Assemblies" "$M/_probe/1.7/"
 printf '<?xml version="1.0" encoding="utf-8"?>\n<ModMetaData><name>JB probe (tests)</name><author>juliusberger00</author><packageId>juliusberger00.jbprobe</packageId><supportedVersions><li>1.7</li></supportedVersions><description>Test-only.</description></ModMetaData>\n' > "$M/_probe/About/About.xml"

@@ -17,6 +17,7 @@ import glob, os, re, sys
 
 HOME = os.path.expanduser("~")
 ROOTS = [HOME + "/Library/Application Support/Steam/steamapps/common/RimWorld/Mods",
+         HOME + "/Library/Application Support/Steam/steamapps/common/RimWorld/RimWorld.app/Mods",
          HOME + "/Library/Application Support/Steam/steamapps/workshop/content/294100"]
 CACHE = HOME + "/Library/Caches/RimlingModCompat"
 
