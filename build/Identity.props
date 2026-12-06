@@ -18,8 +18,8 @@
     <JBFrameworkPackageId>juliusberger.jbframework</JBFrameworkPackageId>
     <JBFrameworkAssemblyName>JBFramework</JBFrameworkAssemblyName>
     <JBFrameworkNamespace>JBFramework</JBFrameworkNamespace>
-    <JBFrameworkVersion>1.3.0</JBFrameworkVersion>
-    <JBFrameworkApiLevel>4</JBFrameworkApiLevel>
+    <JBFrameworkVersion>1.4.0</JBFrameworkVersion>
+    <JBFrameworkApiLevel>5</JBFrameworkApiLevel>
     <JBFrameworkAuthor>Julius Berger</JBFrameworkAuthor>
   </PropertyGroup>
 </Project>

@@ -11,6 +11,9 @@ A RimWorld mod that other mods list as a dependency. It gives your mod, for free
 - **healing rules** (`KitHealth`, API level 3): one shared answer to "what may passive healing cure", for drugs, medical beds and healing
   stations: injuries, scars, chronic conditions, diseases, parasites (gut worms, muscle parasites), emergencies and modded conditions, and
   what is never touched (anesthesia, addictions, implants, pregnancy, psylinks, life support, hidden or undiagnosed conditions);
+- a **research gate** (`KitResearch`, since 1.4.0, API level 5): "no research needed unless the player switches it on" for a mod's buildings,
+  terrain and recipes, in one line: content that fits the colony's tech level is open, higher content keeps its real projects, and a
+  Research mode setting brings every prerequisite back (stateless def edits, nothing in the save);
 - **Dispatch** (since 1.3.0, API level 4): a notification center for every letter and message of the game and of every mod (categories,
   counted tiles, a drawer, a full history, folded message spam, a research queue); see [Dispatch](#dispatch);
 - a **compatibility knowledge base** (60+ known mods with tags, pitfalls and advice), detection helpers and small adapters

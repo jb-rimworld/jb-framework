@@ -59,3 +59,14 @@
 4	JBFramework.KitDispatchTier: field public const JBFramework.KitDispatchTier Muted = 4
 4	JBFramework.KitDispatchTier: field public const JBFramework.KitDispatchTier Normal = 2
 4	JBFramework.KitDispatchTier: type enum JBFramework.KitDispatchTier
+5	JBFramework.KitResearch: method public static JBFramework.KitResearchMode Mode(JBFramework.KitMod kit)
+5	JBFramework.KitResearch: method public static JBFramework.KitSetting Register(JBFramework.KitRegistry r)
+5	JBFramework.KitResearch: method public static JBFramework.KitSetting Register(JBFramework.KitRegistry r, System.Func<Verse.Def, System.Boolean> include)
+5	JBFramework.KitResearch: method public static RimWorld.TechLevel DerivedLevel(System.Collections.Generic.IEnumerable<Verse.ResearchProjectDef> prerequisites)
+5	JBFramework.KitResearch: method public static System.Boolean Required(JBFramework.KitMod kit)
+5	JBFramework.KitResearch: method public static System.Int32 Apply(JBFramework.KitMod kit)
+5	JBFramework.KitResearch: property static RimWorld.TechLevel ColonyLevel { public get; }
+5	JBFramework.KitResearch: type static class JBFramework.KitResearch
+5	JBFramework.KitResearchMode: field public const JBFramework.KitResearchMode Research = 1
+5	JBFramework.KitResearchMode: field public const JBFramework.KitResearchMode TechLevel = 0
+5	JBFramework.KitResearchMode: type enum JBFramework.KitResearchMode

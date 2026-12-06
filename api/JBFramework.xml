@@ -763,6 +763,9 @@
         <member name="F:JBFramework.KitHooks.DefsLoaded">
             <summary>Once, after every mod's OnDefsLoaded ran (StaticConstructorOnStartup of the framework).</summary>
         </member>
+        <member name="F:JBFramework.KitHooks.GameInit">
+            <summary>A new game started (true) or a save was loaded (false): once per mod that is not blocked, after its per-save profile is attached and its OnGameStarted/OnGameLoaded ran.</summary>
+        </member>
         <member name="F:JBFramework.KitHooks.ReportLines">
             <summary>Extra lines for a mod's diagnosis report (appended after the mod's own Diagnosis()).</summary>
         </member>
@@ -2563,6 +2566,81 @@
             save loads without the mod and without "Could not find class". Move their data first (or accept losing it); the framework's own
             components are never matched.
             </summary>
+        </member>
+        <member name="T:JBFramework.KitResearchMode">
+            <summary>How a mod's content is gated by research. The number is what the setting stores: 0 stays the default everywhere.</summary>
+        </member>
+        <member name="F:JBFramework.KitResearchMode.TechLevel">
+            <summary>Default. Nothing needs research that fits the colony's tech level; higher content keeps its real vanilla projects.</summary>
+        </member>
+        <member name="F:JBFramework.KitResearchMode.Research">
+            <summary>The mod's content needs its vanilla research projects, exactly as the defs say.</summary>
+        </member>
+        <member name="T:JBFramework.KitResearch">
+            <summary>
+            One shared rule for "research is off by default": a mod calls <see cref="M:JBFramework.KitResearch.Register(JBFramework.KitRegistry)"/> once in its Register and
+            everything else (setting, def edits, game start/load, setting changes, a tribe researching up) is done by the framework.
+            <para>The setting is <c>&lt;shortid&gt;.researchMode</c> in the General page (<see cref="F:JBFramework.KitMod.Core"/>), an enum of
+            <see cref="T:JBFramework.KitResearchMode"/>, never touched by a preset and never tied to difficulty.</para>
+            <para>TechLevel mode: for each building, terrain and recipe of the mod (only those the include filter accepts) that has research
+            prerequisites, the highest tech level of those projects is worked out (Spacer and above count as Industrial: no player faction
+            is ever Spacer). When it is at or below <see cref="P:JBFramework.KitResearch.ColonyLevel"/>, the prerequisites are removed. Content above the colony
+            level keeps its real projects, so a tribe still needs to research its way up. The edits go through <see cref="T:JBFramework.KitDefEdits"/>
+            in the group "researchgate" and are undone exactly when the mode changes back.</para>
+            </summary>
+        </member>
+        <member name="F:JBFramework.KitResearch.TestDefs">
+            <summary>Extra defs the test harness may feed through the same rule (stand-ins that are not in a DefDatabase).</summary>
+        </member>
+        <member name="F:JBFramework.KitResearch.IgnoreFinishedProjects">
+            <summary>Test harness only: the colony level then comes from the player faction alone (a test game may already have industrial projects finished).</summary>
+        </member>
+        <member name="M:JBFramework.KitResearch.Register(JBFramework.KitRegistry)">
+            <summary>
+            Registers the research setting (<c>&lt;shortid&gt;.researchMode</c>, default <see cref="F:JBFramework.KitResearchMode.TechLevel"/>) in the
+            General page and takes care of applying it: when defs are loaded, when a game starts or loads, when the setting changes and when
+            the colony's tech level goes up. Covers every building, terrain and recipe of the mod. Returns the setting for further chaining.
+            </summary>
+        </member>
+        <member name="M:JBFramework.KitResearch.Register(JBFramework.KitRegistry,System.Func{Verse.Def,System.Boolean})">
+            <summary>Like <see cref="M:JBFramework.KitResearch.Register(JBFramework.KitRegistry)"/>, limited to the defs <paramref name="include"/> accepts (null = all of the mod's defs).</summary>
+        </member>
+        <member name="M:JBFramework.KitResearch.Mode(JBFramework.KitMod)">
+            <summary>The mode of the mod (this save's value when the mod keeps its values per save, else the template). TechLevel when the mod never registered the setting.</summary>
+        </member>
+        <member name="M:JBFramework.KitResearch.Required(JBFramework.KitMod)">
+            <summary>True when the mod is in <see cref="F:JBFramework.KitResearchMode.Research"/> mode (its content needs the vanilla projects).</summary>
+        </member>
+        <member name="P:JBFramework.KitResearch.ColonyLevel">
+            <summary>
+            The colony's tech level: the higher of the player faction's tech level (Neolithic for a tribe, Industrial for the rest) and the
+            highest tech level of any finished research project, so a tribe that researches an industrial project moves up. Industrial when
+            no game is running. Cached; refreshed when a game starts or loads and when a project is finished.
+            </summary>
+        </member>
+        <member name="M:JBFramework.KitResearch.DerivedLevel(System.Collections.Generic.IEnumerable{Verse.ResearchProjectDef})">
+            <summary>
+            The tech level a def's research prerequisites stand for: the highest level among the projects, with Spacer and above counted
+            as Industrial. <see cref="F:RimWorld.TechLevel.Undefined"/> when there are none.
+            </summary>
+        </member>
+        <member name="M:JBFramework.KitResearch.Apply(JBFramework.KitMod)">
+            <summary>
+            Applies the mod's mode to its defs now (idempotent): in TechLevel mode removes the prerequisites that fit the colony's level, in
+            Research mode puts every original back. Returns how many defs were opened. Never throws.
+            </summary>
+        </member>
+        <member name="M:JBFramework.KitResearch.Refresh">
+            <summary>Works the colony's level out again (a game started or loaded, a project was finished).</summary>
+        </member>
+        <member name="M:JBFramework.KitResearch.ProjectFinished">
+            <summary>A project was finished: when the colony's level went up, every registered mod is applied again.</summary>
+        </member>
+        <member name="M:JBFramework.KitResearch.ClearUnlockedCache">
+            <summary>Vanilla's research tab caches what each project unlocks; forget it so the tab follows the edits (cosmetic).</summary>
+        </member>
+        <member name="T:JBFramework.KitPatch_ResearchFinish">
+            <summary>A finished research project can lift a tribe to a higher tech level: the mods that use <see cref="T:JBFramework.KitResearch"/> are applied again.</summary>
         </member>
         <member name="T:JBFramework.IKitTierState">
             <summary>A comp that carries state worth keeping when its building changes tier (timers, modes, counters).</summary>

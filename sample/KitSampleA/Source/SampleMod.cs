@@ -60,6 +60,9 @@ namespace KitSampleA
             r.Preset("calm", "Calm", "Low numbers, gentle mode, Beta off.", p => { p.Set("ksa.count", 2f); p.Set("ksa.speed", 0.5f); p.Set("ksa.mode", (float)(int)SampleMode.Gentle); p.SetSection("beta", false); });
             r.Preset("loud", "Loud", "High numbers, wild mode, Beta on.", p => { p.Set("ksa.count", 15f); p.Set("ksa.speed", 3f); p.Set("ksa.mode", (float)(int)SampleMode.Wild); p.SetSection("beta", true); });
 
+            // research off by default (KitResearch, API level 5); the stand-in defs of fw.research are the only ones it covers here
+            KitResearch.Register(r, d => d.defName.StartsWith("KSA_Research"));
+
             r.Compat("Biotech", "ludeon.rimworld.biotech", "Unlocks the Beta section. Can be switched off here.").Switchable().HealthyWhenType("Verse.Gene");
             // an integration whose patch class finds nothing to patch in the installed version: shown as "inactive: patch target not found"
             r.Compat("Royalty", "ludeon.rimworld.royalty", "Patch_RoyaltyMissingTarget looks for a method this version does not have.");

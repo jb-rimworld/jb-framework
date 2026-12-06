@@ -16,6 +16,8 @@ namespace JBFramework
         public static readonly List<Action<KitMod>> ModBooted = new List<Action<KitMod>>();
         /// <summary>Once, after every mod's OnDefsLoaded ran (StaticConstructorOnStartup of the framework).</summary>
         public static readonly List<Action> DefsLoaded = new List<Action>();
+        /// <summary>A new game started (true) or a save was loaded (false): once per mod that is not blocked, after its per-save profile is attached and its OnGameStarted/OnGameLoaded ran.</summary>
+        public static readonly List<Action<KitMod, bool>> GameInit = new List<Action<KitMod, bool>>();
         /// <summary>Extra lines for a mod's diagnosis report (appended after the mod's own Diagnosis()).</summary>
         public static readonly List<Func<KitMod, IEnumerable<string>>> ReportLines = new List<Func<KitMod, IEnumerable<string>>>();
         /// <summary>

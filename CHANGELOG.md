@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.4.0 (2026-12-06)
+- New for modders: **`KitResearch`** (API level 5), one line in `Register` that makes a mod's buildings, terrain and recipes need no research by default. The player gets a setting "Research" (Tech level / Research) on the General page, independent of presets and difficulty. In Tech level mode everything that fits the colony's tech level is open; content above it (industrial things in a tribe) keeps its real vanilla project, and a tribe that researches an industrial project moves up by itself. In Research mode every prerequisite is back, exactly like vanilla. Nothing is written into saves and no project is marked finished, so switching back and forth is always clean.
+- For modders: `KitResearch` (`Register`, `Mode`, `Required`, `ColonyLevel`, `DerivedLevel`, `Apply`) and `KitResearchMode`.
+- Nothing changes for mods that do not use it: no rebuild or update of them needed. Mods that adopt it need framework 1.4.0 (API level 5).
+
 ## 1.3.0 (2026-11-30)
 - New: **Dispatch**, a notification center for every letter and message, from vanilla and from every mod. Raids, deaths, traders, quests and anything with a timer or a choice still arrive exactly like vanilla letters. Everything else is sorted into categories (threats, health, quests, trade, colonists, events, research, hospitality, bank, hospital, healing, other mods, ...) and waits as a small counted tile on the right instead of a wall of envelopes.
 - Ordinary letters show for 15 seconds, then dock into their category with a soft ping instead of the vanilla sound, and never pause the game. Message spam from one category folds into one line ("Hearth & Harbor: 6 new"); your own input errors ("Cannot build there") are never touched. Everything still lands in the History tab.

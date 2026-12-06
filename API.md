@@ -38,6 +38,7 @@ the quick start is in [README.md](README.md), the internals for contributors in 
 | `KitUI` | static | `Size(w, h)`, `Size(w, h, minW, minH, maxFracW, maxFracH)`, `Scale` (screen × global "Window size") for a mod's own windows; text measuring `TextH(text, w)` / `TextH(text, w, font)` (cached), `TextW(text)` / `TextW(text, font)`, `Cols(rect, gap, fractions…)` |
 | `KitStyle` | static | colours (`Accent` = drawing mod's accent, `AccentSoft`, `Grey`, `DimGrey`, `Good`, `Bad`, `Line`), `AccentOf(k)`, `Using(k)` (an `IDisposable` scope: draw as that mod in its own windows) and helpers `Heading`, `Section`, `LabelColored`, `Paragraph`, `Chip`, `Banner`, `Bar` |
 | `KitHealth`, `KitHealKind`, `KitHealMask`, `KitHealInfo` | static / enums / DefModExtension | API level 3: what passive healing (drugs, beds, healing stations) may cure, and the cure itself (below, "Healing rules") |
+| `KitResearch`, `KitResearchMode` | static / enum | API level 5: "no research needed unless the player switches it on" for a mod's buildings, terrain and recipes, one `Register` line (below, "Research gate") |
 | `KitDispatch`, `KitDispatchTier` | static / enum | API level 4: Dispatch, the notification center: own categories, tags, quiet letters, unread counts, the research queue (below, "Dispatch") |
 | `FrameworkMod`, `FrameworkSettings`, `FrameworkGame`, `FrameworkMap` | sealed | the framework's own Mod class, settings file, the one GameComponent and the one MapComponent. Created by RimWorld; their names are in settings files and saves, so they are public and never renamed. Mods do not use them. |
 
@@ -240,6 +241,22 @@ answer per HediffDef.
   (force a kind). Wins over every rule.
 - Mods that call it set `JBMinApiLevel` 3. Test: `jbmod <framework> fw heal` (suite `fw.heal`: every relevant vanilla and DLC def, the
   invariants over all loaded HediffDefs, More Injuries rules on stand-in defs, and real cures on a colonist).
+
+### Research gate (API level 5)
+`KitResearch.Register(r)` (or `Register(r, include)` with a `Func<Def, bool>` that names the defs of your mod that take part) adds the
+enum setting `<shortid>.researchMode` ([`KitResearchMode`]: `TechLevel` = 0, the default, or `Research` = 1) to the General page. It is
+never part of a preset and never tied to difficulty. Everything else is done by the framework: when defs are loaded, when a game starts or
+loads, when the setting changes and when a finished project lifts the colony's tech level.
+- `TechLevel` mode: for each building, terrain and recipe of your mod that has research prerequisites, `DerivedLevel` (the highest tech
+  level of those projects; Spacer and above count as Industrial, because no player faction is ever Spacer) is compared with
+  `ColonyLevel`. At or below it, the prerequisites are removed. Above it, the real vanilla projects stay, so a tribe still researches
+  its way up.
+- `ColonyLevel` = the higher of the player faction's tech level (Neolithic tribe, otherwise Industrial) and the highest tech level of
+  any finished research project; Industrial when no game is running. Cached, refreshed at game start/load and after every finished project.
+- `Research` mode: every original prerequisite is back (plain vanilla behaviour).
+- Stateless and reversible: the edits are `KitDefEdits` in the group `"researchgate"` (do not use that group yourself), nothing is
+  written into a save and nothing is marked finished. `Mode(kit)`, `Required(kit)` and `Apply(kit)` are there for mods that want to ask
+  or re-apply by hand. Your own `ResearchProjectDef`s need no special handling; their `techLevel` is what counts.
 
 <a id="dispatch"></a>
 ### Dispatch (API level 4)

@@ -96,6 +96,7 @@ namespace JBFramework
                     kk.Window.JoinedExistingSave = joined;
                     if (newGame) kk.Guard.Run(KitMod.Core, "OnGameStarted", () => kk.Mod?.CallOnGameStarted());
                     else kk.Guard.Run(KitMod.Core, "OnGameLoaded", () => kk.Mod?.CallOnGameLoaded(joined));
+                    KitHooks.Each(KitHooks.GameInit, kk, "GameInit", h => h(kk, newGame));
                     if (!newGame) kk.Caretaker.RunAll();
                     // values of the save may differ from the template the mod saw before: let the mod re-apply everything once
                     kk.MarkChanged("profile:loaded");
